@@ -1,12 +1,13 @@
 import re
 from datetime import timedelta
+from types import SimpleNamespace
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app import config, main
+from app import config, main, security
 from app.db import AuthSession, Lock, Session, User, now
 from app.security import access_token, limiter
 from conftest import PASSWORD, bearer, say, signup
@@ -242,6 +243,18 @@ def test_health_checks_and_request_ids(client):
     assert client.get("/readyz").json() == {"status": "ready"}
     assert client.get("/healthz", headers={"x-request-id": "abc-123"}).headers["x-request-id"] == "abc-123"
     assert len(client.get("/healthz", headers={"x-request-id": "bad id\n"}).headers["x-request-id"]) == 32
+
+
+def test_rate_limiter_forgets_keys_once_their_window_has_passed(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(security, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    limits = security.Limiter()
+    for i in range(1000):  # one-off visitors
+        limits.check(f"ip:10.0.{i // 256}.{i % 256}", 600, 60)
+    limits.check("signup:10.9.9.9", 5, 3600)
+    clock[0] += 61
+    limits.check("ip:10.1.1.1", 600, 60)  # the first check a minute later clears out the expired ones
+    assert set(limits._hits) == {"signup:10.9.9.9", "ip:10.1.1.1"}  # the hour-long window still counts
 
 
 def test_unexpected_errors_are_generic_and_carry_a_request_id(fake_llm, monkeypatch):
