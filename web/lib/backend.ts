@@ -88,7 +88,7 @@ export type Reflection = {
 };
 
 /** A token the backend refused although it looked fresh: refresh once via /session, then return here. */
-async function refused(): Promise<never> {
+export async function refused(): Promise<never> {
   const here = (await headers()).get("x-lifelog-url") ?? "/journal";
   redirect(`/session?next=${encodeURIComponent(here)}`);
 }

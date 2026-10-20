@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import io
 import json
 import sys
@@ -247,6 +248,18 @@ def test_export_has_everything(api, fake_llm):
     assert data["memory"][0]["facts"][0]["value"] == "sicilian"
     assert data["conversations"][0]["transcript"][0]["text"] == "Chess night"
     assert data["account"]["stats"]["messages"] == 2
+
+
+def test_export_is_streamed_in_the_same_format(api, fake_llm):
+    say(api, "Photos from the hike")
+    ids = [api.post(f"/days/{today().isoformat()}/photos", content=jpeg(40 + i, 30)).json()["id"] for i in range(3)]
+    r = api.get("/me/export")
+    assert "content-length" not in r.headers  # written as it goes, not built whole in memory first
+    data = r.json()
+    assert list(data) == ["account", "memory", "conversations", "journal", "reflections", "photos"]
+    assert [base64.b64decode(p["data_url"].split(",", 1)[1]) for p in data["photos"]] == [
+        api.get(f"/photos/{i}").content for i in ids]
+    assert data["conversations"][0]["transcript"][0]["text"] == "Photos from the hike"
 
 
 # --- memory ---

@@ -3,19 +3,22 @@ import calendar
 import hashlib
 import hmac
 import io
+import json
 import logging
 import os
 import re
 import secrets
 import uuid
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal, NoReturn
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, StreamingResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
@@ -208,20 +211,38 @@ def update_me(body: MeIn, user_id: int = Depends(current_user)):
 
 @app.get("/me/export")
 def export(user_id: int = Depends(current_user)):
+    """Everything as one JSON document, written while it is read: a year of photos never sits in memory at once."""
     limiter.check(f"export:{user_id}", 5, 3600)
-    with Session() as s:
-        convos = s.scalars(select(Conversation).where(Conversation.user_id == user_id).order_by(Conversation.id)).all()
-        entries = s.scalars(select(Entry).where(Entry.user_id == user_id).order_by(Entry.day)).all()
-        photos = s.scalars(select(Photo).where(Photo.user_id == user_id).order_by(Photo.id)).all()
-        return {
-            "account": me(user_id),
-            "memory": profile(user_id),
-            "conversations": [_conversation(c) for c in convos],
-            "journal": [_entry(e) for e in entries],
-            "reflections": reflections(user_id),
-            "photos": [{"day": p.day, "data_url": f"data:{p.mime};base64,{base64.b64encode(p.data).decode()}"}
-                       for p in photos],
-        }
+    return StreamingResponse(_export(user_id), media_type="application/json")
+
+
+def _export(user_id: int) -> Iterator[str]:
+    yield '{"account":' + _json(me(user_id)) + ',"memory":' + _json(profile(user_id))
+    with Session() as s:  # yield_per: rows come from a server-side cursor, a few at a time
+        convos = s.scalars(select(Conversation).where(Conversation.user_id == user_id).order_by(Conversation.id)
+                           .execution_options(yield_per=20))
+        yield from _json_list("conversations", map(_conversation, convos))
+        entries = s.scalars(select(Entry).where(Entry.user_id == user_id).order_by(Entry.day)
+                            .execution_options(yield_per=200))
+        yield from _json_list("journal", map(_entry, entries))
+        yield ',"reflections":' + _json(reflections(user_id))
+        photos = s.execute(select(Photo.day, Photo.mime, Photo.data).where(Photo.user_id == user_id).order_by(Photo.id)
+                           .execution_options(yield_per=1))
+        yield from _json_list("photos", (
+            {"day": p.day, "data_url": f"data:{p.mime};base64,{base64.b64encode(p.data).decode()}"} for p in photos))
+    yield "}"
+
+
+def _json(value) -> str:
+    """The JSON FastAPI would have sent for `value`."""
+    return json.dumps(jsonable_encoder(value), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def _json_list(key: str, items: Iterable) -> Iterator[str]:
+    yield f',"{key}":['
+    for i, item in enumerate(items):
+        yield ("," if i else "") + _json(item)
+    yield "]"
 
 
 # --- chats ---
