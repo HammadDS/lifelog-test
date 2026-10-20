@@ -72,7 +72,8 @@ class EmailToken(Base):
 
 
 class OutboxEmail(Base):
-    """Emails written while no SMTP server is configured (local dev), so links can still be followed."""
+    """Every outgoing email, written before it is sent so a restart or a mail server error can't lose it (see mail.py).
+    Sent ones are deleted. Without SMTP (local dev) nothing is sent: this table is the inbox, see /dev/outbox."""
 
     __tablename__ = "outbox"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -80,6 +81,7 @@ class OutboxEmail(Base):
     subject: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")  # failed sends so far
 
 
 class Interest(Base):

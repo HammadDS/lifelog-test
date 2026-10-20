@@ -18,7 +18,8 @@ Other targets: `make backend` / `make web` (foreground), `make test`, `make e2e`
 `make recall`, `make logs`, `make psql`, `make profile`.
 
 Locally, emails (verification, password reset) are not sent; they land in an outbox table, readable at
-`http://127.0.0.1:8008/dev/outbox?email=you@example.com` (dev only).
+`http://127.0.0.1:8008/dev/outbox?email=you@example.com` (dev only). With SMTP set up, every email still goes into that
+table first and is deleted once the mail server takes it; a failed send is retried every minute, up to 12 times.
 
 ## What's in it
 

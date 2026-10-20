@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import calendar
 import hashlib
@@ -11,6 +12,7 @@ import secrets
 import uuid
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal, NoReturn
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -24,7 +26,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app import auth, config, llm, notify, recall, voice
+from app import auth, config, llm, mail, notify, recall, voice
 from app.auth import any_user, confirm_password, current_user
 from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Notification,
                     OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
@@ -57,9 +59,30 @@ MAX_BODY_BYTES = 1024 * 1024  # any other request body (JSON); photos and voice 
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 
+
+
+async def _deliver_mail() -> None:
+    """Every minute, sends what a mail server outage or a restart left in the outbox."""
+    # ponytail: an in-process loop is the mail worker (SKIP LOCKED makes several safe); move it to a real worker or the
+    # mail provider's API with its own retries when there is a lot of mail
+    while True:
+        await asyncio.sleep(mail.RETRY_EVERY)
+        try:
+            await run_in_threadpool(mail.deliver)
+        except Exception:
+            log.exception("email delivery run failed")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_deliver_mail())
+    yield
+    task.cancel()
+
+
 # Schema changes go through Alembic (backend/migrations); the app never creates tables itself.
 app = FastAPI(title="Lifelog API", docs_url=None if config.PRODUCTION else "/docs", redoc_url=None,
-              openapi_url=None if config.PRODUCTION else "/openapi.json")
+              openapi_url=None if config.PRODUCTION else "/openapi.json", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(notify.router)
 # Counts the bytes as they arrive and answers 413 once past the limit, so a chunked body (no content-length) can't

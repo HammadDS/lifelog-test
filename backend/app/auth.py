@@ -177,11 +177,11 @@ def signup(body: SignupIn, request: Request, background: BackgroundTasks):
                         name=(body.name or "").strip() or None, timezone=_valid_timezone(body.timezone))
             s.add(user)
             s.flush()
-            token = _email_token(s, user.id, "verify", VERIFY_FOR)
+            mail.verify_email(s, email, user.name or "", _email_token(s, user.id, "verify", VERIFY_FOR))
             result = _issue(s, user, ip, ua)
     except IntegrityError:  # two signups for the same email at the same moment
         raise HTTPException(409, "An account with that email already exists. Sign in instead.")
-    background.add_task(mail.verify_email, email, user.name or "", token)
+    background.add_task(mail.deliver)
     return result
 
 
@@ -291,9 +291,8 @@ def resend_verification(background: BackgroundTasks, auth: Auth = Depends(signed
         user = s.get(User, auth.user_id)
         if user.email_verified_at:
             return
-        token = _email_token(s, user.id, "verify", VERIFY_FOR)
-        email, name = user.email, user.name or ""
-    background.add_task(mail.verify_email, email, name, token)
+        mail.verify_email(s, user.email, user.name or "", _email_token(s, user.id, "verify", VERIFY_FOR))
+    background.add_task(mail.deliver)
 
 
 @router.post("/forgot", status_code=202)
@@ -305,9 +304,9 @@ def forgot(body: EmailIn, request: Request, background: BackgroundTasks):
     limiter.check(f"forgot-email:{email}", 3, 3600)
     with Session.begin() as s:
         user = s.scalar(select(User).where(User.email == email))
-        token = _email_token(s, user.id, "reset", RESET_FOR) if user else None
-    if token:
-        background.add_task(mail.reset_password, email, token)
+        if user:
+            mail.reset_password(s, email, _email_token(s, user.id, "reset", RESET_FOR))
+    background.add_task(mail.deliver)
     return {"detail": "If that email has an account, a reset link is on its way."}
 
 
@@ -324,8 +323,9 @@ def reset(body: ResetIn, request: Request, background: BackgroundTasks):
         user.password_hash = hash_password(body.password)
         user.email_verified_at = user.email_verified_at or now()  # they just proved they read that inbox
         revoke_sessions(s, user.id)
-        result, email = _issue(s, user, ip, ua), user.email
-    background.add_task(mail.password_changed, email)
+        mail.password_changed(s, user.email)
+        result = _issue(s, user, ip, ua)
+    background.add_task(mail.deliver)
     return result
 
 
@@ -341,8 +341,8 @@ def change_password(body: PasswordChangeIn, background: BackgroundTasks, auth: A
             raise HTTPException(422, problem)
         user.password_hash = hash_password(body.new)
         revoke_sessions(s, user.id, keep=auth.session_id)  # other devices sign in again with the new password
-        email = user.email
-    background.add_task(mail.password_changed, email)
+        mail.password_changed(s, user.email)
+    background.add_task(mail.deliver)
 
 
 def confirm_password(user_id: int, password: str) -> None:

@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,11 +11,11 @@ from types import SimpleNamespace
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import DBAPIError
 
-from app import auth, config, main, security
-from app.db import AuthSession, Lock, Session, now
+from app import auth, config, mail, main, security
+from app.db import AuthSession, Lock, OutboxEmail, Session, now
 from app.security import access_token, limiter
 from conftest import PASSWORD, bearer, say, signup
 
@@ -246,6 +247,57 @@ def test_verify_email_once(client):
     assert client.get("/auth/me", headers=bearer(tokens)).json()["email_verified"] is True
     assert client.post("/auth/verify", json={"token": token}).status_code == 400
     assert client.post("/auth/verify/resend", headers=bearer(tokens)).status_code == 204  # already verified: no-op
+
+
+def test_emails_are_kept_until_the_mail_server_takes_them(client, monkeypatch):
+    sent, server_up = [], [False]
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            if not server_up[0]:
+                raise ConnectionRefusedError(host)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def starttls(self, **kwargs):
+            pass
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, message):
+            sent.append((message["To"], message["Subject"]))
+
+    with Session.begin() as s:
+        s.execute(delete(OutboxEmail))  # earlier tests' emails went to the dev outbox; this one has a mail server
+    monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
+    signup(client, email="durable@example.com")  # the send right after the request fails: the server is down
+    with Session() as s:
+        [queued] = s.scalars(select(OutboxEmail)).all()
+    assert (queued.to, queued.attempts, sent) == ("durable@example.com", 1, [])
+    server_up[0] = True
+    mail.deliver()  # what the retry loop runs every minute, also after a restart
+    mail.deliver()
+    assert sent == [("durable@example.com", "Confirm your email for Lifelog")]  # once
+    with Session() as s:
+        assert s.scalars(select(OutboxEmail)).all() == []  # sent ones don't keep their link in the database
+
+
+def test_queued_emails_are_retried_in_the_background(monkeypatch):
+    runs = []
+    monkeypatch.setattr(mail, "RETRY_EVERY", 0.01)
+    monkeypatch.setattr(mail, "deliver", lambda: runs.append(1))
+    with TestClient(main.app):
+        for _ in range(100):
+            if len(runs) >= 2:
+                break
+            time.sleep(0.05)
+    assert len(runs) >= 2
 
 
 def test_forgotten_passcode_is_removed_with_the_account_password(api):
