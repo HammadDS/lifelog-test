@@ -1,0 +1,46 @@
+"""Settings from the environment. Production refuses to start with unsafe values instead of running with them."""
+
+import os
+import secrets
+import sys
+from datetime import timedelta
+
+ENV = os.environ.get("APP_ENV", "development")
+PRODUCTION = ENV == "production"
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://buddy:buddy@localhost:5434/buddy")
+APP_URL = os.environ.get("APP_URL", "http://localhost:3000")  # links in emails point here
+
+# JWT signing. JWT_PREVIOUS_SECRET keeps tokens signed before a key rotation valid until they expire.
+JWT_SECRET = os.environ.get("JWT_SECRET", "")
+JWT_PREVIOUS_SECRET = os.environ.get("JWT_PREVIOUS_SECRET", "")
+JWT_ISSUER = "lifelog"
+JWT_AUDIENCE = "lifelog-web"
+ACCESS_TTL = timedelta(minutes=15)
+REFRESH_TTL = timedelta(days=30)  # sliding: each refresh pushes it out again
+SESSION_MAX_AGE = timedelta(days=180)  # absolute cap, then sign in again
+REFRESH_GRACE = timedelta(seconds=30)  # two tabs refreshing at once is a race, not a stolen token
+
+SMTP_HOST = os.environ.get("SMTP_HOST", "")  # unset: emails go to the dev outbox table
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+EMAIL_FROM = os.environ.get("EMAIL_FROM", "Lifelog <hello@lifelog.app>")
+
+CLAUDE_CMD = os.environ.get("CLAUDE_CMD")  # local dev only, see llm.py
+WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # voice notes, see voice.py; "base" is faster, less accurate
+
+if PRODUCTION:
+    problems = []
+    if len(JWT_SECRET) < 32:
+        problems.append("JWT_SECRET must be set to at least 32 random characters")
+    if CLAUDE_CMD:
+        problems.append("CLAUDE_CMD runs Claude on a personal login and must not serve users; use ANTHROPIC_API_KEY")
+    if not SMTP_HOST:
+        problems.append("SMTP_HOST is required so verification and reset emails actually send")
+    if problems:
+        sys.exit("Refusing to start: " + "; ".join(problems))
+elif not JWT_SECRET:
+    # Dev convenience: a per-process key. Refresh tokens live in the database, so sessions survive a restart.
+    JWT_SECRET = secrets.token_urlsafe(48)
+    print("WARN JWT_SECRET not set; using a temporary key (access tokens get re-issued after a restart)", file=sys.stderr)

@@ -1,0 +1,200 @@
+from datetime import date, datetime, timezone
+
+from sqlalchemy import (JSON, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint,
+                        create_engine)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+
+from app.config import DATABASE_URL
+
+# pool_pre_ping drops dead connections after a database restart; statement_timeout stops runaway queries.
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=20,
+                       connect_args={"options": "-c statement_timeout=15000"})
+Session = sessionmaker(engine, expire_on_commit=False)
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lowercased
+    password_hash: Mapped[str] = mapped_column(String(200))  # argon2id
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed_logins: Mapped[int] = mapped_column(default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # ponytail: daily message cap counted on the user row; move to a sliding window if abuse shows up
+    quota_day: Mapped[str] = mapped_column(String(10), default="")
+    messages_today: Mapped[int] = mapped_column(default=0)
+    name: Mapped[str | None] = mapped_column(String(60))  # what Lifelog calls them
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    checkins_enabled: Mapped[bool] = mapped_column(default=True)  # proactive questions, max 3 a week
+
+
+class AuthSession(Base):
+    """One signed-in device. The refresh token rotates on every use; the previous one is kept to spot reuse."""
+
+    __tablename__ = "sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)  # uuid4, the JWT "sid"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    refresh_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    previous_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    user_agent: Mapped[str] = mapped_column(String(200), default="")
+    ip: Mapped[str] = mapped_column(String(45), default="")
+
+
+class EmailToken(Base):
+    """Single-use link tokens for verifying an email or resetting a password. Only the hash is stored."""
+
+    __tablename__ = "email_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))  # verify | reset
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class OutboxEmail(Base):
+    """Emails written while no SMTP server is configured (local dev), so links can still be followed."""
+
+    __tablename__ = "outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    to: Mapped[str] = mapped_column(String(254), index=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Interest(Base):
+    __tablename__ = "interests"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    source: Mapped[str] = mapped_column(String(20))  # chat | calendar | maps
+    confidence: Mapped[float]
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_confirmed: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_mentioned: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    status: Mapped[str] = mapped_column(String(10), default="active")  # active | fading | dropped
+    facts: Mapped[list["Fact"]] = relationship(order_by="Fact.id")
+
+
+class Fact(Base):
+    __tablename__ = "facts"
+    __table_args__ = (UniqueConstraint("interest_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id"), index=True)
+    key: Mapped[str] = mapped_column(String(100))  # free text on purpose, no taxonomy
+    value: Mapped[str] = mapped_column(Text)
+    learned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_user_updated", "user_id", "updated_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str | None] = mapped_column(String(80))  # written by the model after the first exchange
+    started_by: Mapped[str] = mapped_column(String(4))  # user | bot
+    trigger_reason: Mapped[str | None] = mapped_column(Text)
+    # [{"role": "user" | "assistant", "text": ..., "at": iso8601}]; reassign the list to save changes
+    transcript: Mapped[list] = mapped_column(JSON, default=list)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)  # last message
+
+
+class Engagement(Base):
+    __tablename__ = "engagement"
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    replied: Mapped[bool] = mapped_column(default=False)
+    reply_length: Mapped[int] = mapped_column(default=0)  # words in the first reply to the bot
+    session_seconds: Mapped[int] = mapped_column(default=0)
+
+
+class Entry(Base):
+    """One journal day: mood, activities, the written entry, and the morning/evening prompts."""
+
+    __tablename__ = "entries"
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)  # in the user's time zone
+    mood: Mapped[int | None]  # 1 rough .. 5 great
+    activities: Mapped[list] = mapped_column(JSON, default=list)
+    text: Mapped[str | None] = mapped_column(Text)
+    text_by: Mapped[str | None] = mapped_column(String(5))  # ai | user; Lifelog never overwrites "user"
+    written_from: Mapped[int] = mapped_column(default=0)  # messages Lifelog's draft covered, to spot new ones
+    prompts: Mapped[dict] = mapped_column(JSON, default=dict)  # morning/evening answers, see main.PROMPT_FIELDS
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class Reflection(Base):
+    """Lifelog's look back at one week (Monday to Sunday)."""
+
+    __tablename__ = "reflections"
+    __table_args__ = (UniqueConstraint("user_id", "week"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    week: Mapped[date] = mapped_column(Date)  # the Monday
+    content: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Lock(Base):
+    """Passcode lock. A row means the journal is locked until a valid unlock token comes with each request."""
+
+    __tablename__ = "locks"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    pin_hash: Mapped[str] = mapped_column(String(200))  # scrypt, "salt$hash" in hex
+    failures: Mapped[int] = mapped_column(default=0)
+    blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # ponytail: one unlocked session at a time; unlocking on a second device signs the first out
+    unlock_hash: Mapped[str | None] = mapped_column(String(64))
+    unlock_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Photo(Base):
+    """A picture on a journal day, re-encoded on upload (resized, location data stripped)."""
+
+    __tablename__ = "photos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    mime: Mapped[str] = mapped_column(String(20))
+    # ponytail: image bytes live in Postgres; move to object storage (S3/R2) once photos outgrow the database
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    width: Mapped[int]
+    height: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Notification(Base):
+    """A question Lifelog asks on its own: a follow-up, a check on a quiet interest, or a hello after a quiet spell."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_status", "user_id", "status"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # follow_up | decay_check | quiet
+    question: Mapped[str] = mapped_column(String(300))
+    reason: Mapped[str] = mapped_column(String(300))  # one sentence; no reason, no question
+    interest_id: Mapped[int | None] = mapped_column(ForeignKey("interests.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | answered | dismissed | expired
+    deliver_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -1,0 +1,68 @@
+# Lifelog
+
+A journal you keep by talking. Lifelog (the app and the friend you talk to) writes the day's entry from your chats,
+tracks your mood, remembers what matters, and asks follow-up questions. The product plan is in `PLAN.md`.
+
+## Run it locally
+
+```
+make up        # Postgres (docker) + migrations + backend on :8008 + web on http://localhost:3000
+make demo      # four demo people with 12 days each (chats, entries, moods, photos, notifications)
+make down      # stop everything
+```
+
+Demo sign-ins (password `lifelog-demo-2026`): `hammad@lifelog.dev`, `ayesha@lifelog.dev`, `zainab@lifelog.dev`,
+`faraz@lifelog.dev`. Their data lives in `backend/demo/*.json`; `uv run python -m demo.check <file>` checks the format.
+
+Other targets: `make backend` / `make web` (foreground), `make test`, `make e2e`, `make migrate`, `make db-reset`,
+`make logs`, `make psql`, `make profile`.
+
+Locally, emails (verification, password reset) are not sent; they land in an outbox table, readable at
+`http://127.0.0.1:8008/dev/outbox?email=you@example.com` (dev only).
+
+## What's in it
+
+- **Chat**: many chats, each titled by Lifelog after the first exchange; rename, delete, continue any of them.
+  Voice notes: tap the mic, talk, and the words land in the message box to check before sending (self-hosted
+  Whisper; the audio isn't kept).
+- **Notifications**: questions Lifelog asks on its own (follow-ups, quiet-interest checks, a hello after a quiet
+  spell), max three a week, each with a one-sentence reason. Answering opens a chat Lifelog starts.
+- **Journal**: a page per day with mood, activities, the entry Lifelog writes, prompts, photos, calendar, streak,
+  On this day. **Insights**: weekly look back, mood patterns, a year of moods. **Memory**, **Search**, **Settings**.
+
+## Accounts and security
+
+- Email + password (argon2id, 10+ characters, common passwords refused). Email verification and password reset by
+  single-use links (hashed, 2 days / 30 minutes).
+- Short-lived JWT access tokens (15 min, HS256 only, issuer/audience checked, key rotation via
+  `JWT_PREVIOUS_SECRET`) and opaque refresh tokens rotated on every use. An old refresh token used again ends the
+  session; a 30-second grace covers two tabs refreshing at once. Sessions are checked on every request, so sign-out,
+  "sign out everywhere" and password changes take effect immediately.
+- Tokens live in httpOnly, SameSite=Lax cookies on the Next.js server (`web/proxy.ts` refreshes them); the browser
+  never sees one, and never talks to the backend directly.
+- Rate limits on every endpoint, stricter on sign-in, sign-up, reset and chat; accounts pause after 10 wrong
+  passwords. Deleting the account or removing the passcode asks for the password again.
+- Security headers (CSP, frame denial, nosniff, referrer and permissions policies, HSTS in production), generic
+  error messages with a request id, health checks at `/healthz` and `/readyz`.
+- The in-memory rate limiter is per process: run one backend instance, or move it to Redis before scaling out.
+
+## Deploying
+
+```
+cp .env.example .env      # fill in every value
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+```
+
+Migrations run once as their own step before the backend starts. Put a TLS-terminating proxy in front of `web`
+(the only published service). The backend refuses to start in production without a strong `JWT_SECRET`, an SMTP
+server, or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
+into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one.
+CI (`.github/workflows/ci.yml`) runs migrations-vs-models, the backend tests, lint, types, build, a dependency
+audit, and both image builds.
+
+## Layout
+
+- `backend/` FastAPI + SQLAlchemy + Alembic (`migrations/`). `app/auth.py` accounts and sessions, `app/notify.py`
+  the question engine, `app/main.py` everything else, `app/llm.py` the Claude calls.
+- `web/` Next.js 16 (App Router, Cache Components) + Tailwind. `proxy.ts` session refresh and route guarding,
+  `lib/backend.ts` the only place that calls the backend.

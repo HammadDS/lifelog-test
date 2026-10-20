@@ -1,0 +1,1000 @@
+import base64
+import calendar
+import hashlib
+import hmac
+import io
+import logging
+import os
+import re
+import secrets
+import uuid
+from collections import Counter
+from datetime import date, datetime, timedelta
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from PIL import Image, ImageOps
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select, text
+
+from app import auth, config, llm, notify, voice
+from app.auth import any_user, confirm_password, current_user
+from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Notification,
+                    OutboxEmail, Photo, Reflection, Session, User, engine, now)
+from app.security import digest, limiter
+
+log = logging.getLogger("uvicorn.error")  # shows up in the server log next to uvicorn's own lines
+
+DAILY_LIMIT = 200
+HISTORY = 20  # messages sent to the model; older context lives in the profile
+MOODS = {1: "rough", 2: "low", 3: "okay", 4: "good", 5: "great"}
+DEFAULT_ACTIVITIES = ["work", "exercise", "friends", "family", "reading", "outdoors", "rest", "learning"]
+UNLOCK_FOR = timedelta(hours=12)  # an unlocked session lasts this long at most
+MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause
+MAX_PHOTO_BYTES = 12 * 1024 * 1024
+PHOTOS_PER_DAY = 6
+MAX_VOICE_BYTES = 5 * 1024 * 1024
+Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
+REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+# Schema changes go through Alembic (backend/migrations); the app never creates tables itself.
+app = FastAPI(title="Lifelog API", docs_url=None if config.PRODUCTION else "/docs", redoc_url=None,
+              openapi_url=None if config.PRODUCTION else "/openapi.json")
+app.include_router(auth.router)
+app.include_router(notify.router)
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """A request id on every response (and in error logs), and a per-IP ceiling on every endpoint."""
+    rid = request.headers.get("x-request-id", "")
+    request.state.rid = rid if REQUEST_ID.match(rid) else uuid.uuid4().hex
+    try:
+        limiter.check(f"ip:{request.client.host if request.client else ''}", 600, 60)
+    except HTTPException as e:
+        return JSONResponse({"detail": e.detail}, status_code=429, headers=e.headers)
+    response = await call_next(request)
+    response.headers["x-request-id"] = request.state.rid
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):
+    # Details stay in the server log; the client only gets a generic message and the id to quote.
+    rid = getattr(request.state, "rid", "-")
+    log.exception("unhandled error on %s %s rid=%s", request.method, request.url.path, rid)
+    return JSONResponse({"detail": "Something went wrong. Please try again.", "request_id": rid}, status_code=500)
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    return {"status": "ok"}
+
+
+@app.get("/readyz", include_in_schema=False)
+def readyz():
+    try:
+        with engine.connect() as c:
+            c.execute(text("SELECT 1"))
+    except Exception as e:
+        raise HTTPException(503, "Database unavailable") from e
+    return {"status": "ready"}
+
+
+class ChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class TitleIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
+class MeIn(BaseModel):
+    name: str | None = Field(default=None, max_length=60)
+    timezone: str | None = Field(default=None, max_length=64)
+    checkins_enabled: bool | None = None
+
+
+class PinIn(BaseModel):
+    pin: str = Field(pattern=r"^\d{4,8}$")
+    current: str | None = Field(default=None, max_length=8)
+
+
+class UnlockIn(BaseModel):
+    pin: str = Field(max_length=8)
+
+
+class InterestIn(BaseModel):
+    status: Literal["active", "dropped"]
+
+
+class FactIn(BaseModel):
+    value: str = Field(min_length=1, max_length=500)
+
+
+# --- account ---
+
+
+@app.delete("/users/me", status_code=204)
+def delete_user(body: auth.PasswordIn, user_id: int = Depends(current_user)):
+    """Deleting everything needs the password again, not just a live session."""
+    confirm_password(user_id, body.password)
+    erase_user(user_id)
+
+
+def erase_user(user_id: int) -> None:
+    with Session.begin() as s:
+        email = s.scalar(select(User.email).where(User.id == user_id))
+        interest_ids = select(Interest.id).where(Interest.user_id == user_id)
+        convo_ids = select(Conversation.id).where(Conversation.user_id == user_id)
+        s.execute(delete(Notification).where(Notification.user_id == user_id))
+        s.execute(delete(Fact).where(Fact.interest_id.in_(interest_ids)))
+        s.execute(delete(Interest).where(Interest.user_id == user_id))
+        s.execute(delete(Engagement).where(Engagement.conversation_id.in_(convo_ids)))
+        s.execute(delete(Entry).where(Entry.user_id == user_id))
+        s.execute(delete(Reflection).where(Reflection.user_id == user_id))
+        s.execute(delete(Photo).where(Photo.user_id == user_id))
+        s.execute(delete(Lock).where(Lock.user_id == user_id))
+        s.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+        s.execute(delete(EmailToken).where(EmailToken.user_id == user_id))
+        if email:
+            s.execute(delete(OutboxEmail).where(OutboxEmail.to == email))
+        s.execute(delete(Conversation).where(Conversation.user_id == user_id))
+        s.execute(delete(User).where(User.id == user_id))
+
+
+@app.get("/me")
+def me(user_id: int = Depends(current_user)):
+    with Session() as s:
+        user = s.get(User, user_id)
+        conversations, messages = s.execute(
+            select(func.count(), func.coalesce(func.sum(func.json_array_length(Conversation.transcript)), 0))
+            .where(Conversation.user_id == user_id)
+        ).one()
+        interests = s.scalar(
+            select(func.count()).select_from(Interest).where(Interest.user_id == user_id, Interest.status == "active")
+        )
+        pin_enabled = s.get(Lock, user_id) is not None
+    return {
+        "email": user.email,
+        "email_verified": user.email_verified_at is not None,
+        "name": user.name,
+        "timezone": user.timezone,
+        "checkins_enabled": user.checkins_enabled,
+        "pin_enabled": pin_enabled,
+        "created_at": user.created_at,
+        "stats": {"conversations": conversations, "messages": messages, "interests": interests},
+    }
+
+
+@app.patch("/me")
+def update_me(body: MeIn, user_id: int = Depends(current_user)):
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("timezone") is not None:
+        try:
+            ZoneInfo(changes["timezone"])
+        except (ZoneInfoNotFoundError, ValueError):
+            raise HTTPException(422, "Unknown timezone")
+    with Session.begin() as s:
+        user = s.get(User, user_id)
+        if "name" in changes:
+            user.name = (changes["name"] or "").strip() or None
+        for field in ("timezone", "checkins_enabled"):
+            if changes.get(field) is not None:
+                setattr(user, field, changes[field])
+    return me(user_id)
+
+
+@app.get("/me/export")
+def export(user_id: int = Depends(current_user)):
+    limiter.check(f"export:{user_id}", 5, 3600)
+    with Session() as s:
+        convos = s.scalars(select(Conversation).where(Conversation.user_id == user_id).order_by(Conversation.id)).all()
+        entries = s.scalars(select(Entry).where(Entry.user_id == user_id).order_by(Entry.day)).all()
+        photos = s.scalars(select(Photo).where(Photo.user_id == user_id).order_by(Photo.id)).all()
+        return {
+            "account": me(user_id),
+            "memory": profile(user_id),
+            "conversations": [_conversation(c) for c in convos],
+            "journal": [_entry(e) for e in entries],
+            "reflections": reflections(user_id),
+            "photos": [{"day": p.day, "data_url": f"data:{p.mime};base64,{base64.b64encode(p.data).decode()}"}
+                       for p in photos],
+        }
+
+
+# --- chats ---
+
+
+@app.get("/conversations")
+def conversations(limit: int = Query(default=50, ge=1, le=100), offset: int = Query(default=0, ge=0),
+                  user_id: int = Depends(current_user)):
+    """Most recently active first; the id breaks ties so pages never skip or repeat a chat."""
+    with Session() as s:
+        convos = s.scalars(
+            select(Conversation).where(Conversation.user_id == user_id)
+            .order_by(Conversation.updated_at.desc(), Conversation.id.desc()).limit(limit).offset(offset)
+        ).all()
+        return [_summary(c) for c in convos]
+
+
+@app.post("/conversations", status_code=201)
+def start_conversation(body: ChatIn, background: BackgroundTasks, user_id: int = Depends(current_user)):
+    """A new chat, opened with its first message."""
+    return _say(None, body.text, background, user_id)
+
+
+@app.get("/conversations/{conversation_id}")
+def conversation(conversation_id: int, user_id: int = Depends(current_user)):
+    with Session() as s:
+        return _conversation(_owned_conversation(s, user_id, conversation_id))
+
+
+@app.post("/conversations/{conversation_id}/messages")
+def send_message(conversation_id: int, body: ChatIn, background: BackgroundTasks,
+                 user_id: int = Depends(current_user)):
+    return _say(conversation_id, body.text, background, user_id)
+
+
+@app.patch("/conversations/{conversation_id}")
+def rename_conversation(conversation_id: int, body: TitleIn, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        c = _owned_conversation(s, user_id, conversation_id)
+        c.title = body.title.strip()
+        return _summary(c)
+
+
+@app.delete("/conversations/{conversation_id}", status_code=204)
+def delete_conversation(conversation_id: int, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        c = _owned_conversation(s, user_id, conversation_id)
+        s.execute(delete(Engagement).where(Engagement.conversation_id == c.id))
+        s.delete(c)
+
+
+def _say(conversation_id: int | None, text: str, background: BackgroundTasks, user_id: int) -> dict:
+    limiter.check(f"chat:{user_id}", 20, 60)
+    with Session.begin() as s:
+        user = s.get(User, user_id, with_for_update=True)
+        history = _owned_conversation(s, user_id, conversation_id).transcript if conversation_id else []
+        today = now().date().isoformat()
+        if user.quota_day != today:
+            user.quota_day, user.messages_today = today, 0
+        if user.messages_today >= DAILY_LIMIT:
+            raise HTTPException(429, "Daily message limit reached")
+        user.messages_today += 1
+        profile_text = _profile(s, user)
+
+    user_msg = {"role": "user", "text": text, "at": now().isoformat()}
+    transcript = history + [user_msg]
+    recent = transcript[-HISTORY:]
+    if recent[0]["role"] != "user":
+        # The model needs a user turn first; when Lifelog opened the chat, say so instead of dropping its question.
+        recent = [{"role": "user", "text": "[opens the app]"}] + recent
+
+    # The model call runs outside any transaction so no row stays locked while it thinks.
+    try:
+        reply = llm.reply(profile_text, recent)
+    except llm.Unavailable as e:
+        log.exception("model call failed for user %s", user_id)
+        raise HTTPException(502, "Lifelog is offline, try again") from e
+
+    # Save both sides together only once the reply exists: a failed send leaves nothing to duplicate.
+    with Session.begin() as s:
+        if conversation_id:
+            convo = _owned_conversation(s, user_id, conversation_id, lock=True)  # 404 if deleted meanwhile
+        else:
+            convo = Conversation(user_id=user_id, started_by="user", transcript=[])
+            s.add(convo)
+        convo.transcript = convo.transcript + [user_msg, {"role": "assistant", "text": reply, "at": now().isoformat()}]
+        convo.updated_at = now()
+        s.flush()
+        _record_engagement(s, convo)
+        summary = _summary(convo)
+
+    background.add_task(learn, user_id, summary["id"], transcript[-4:], summary["title"] is None)
+    return {"conversation": summary, "reply": reply}
+
+
+if not config.PRODUCTION:
+
+    @app.get("/dev/outbox", include_in_schema=False)
+    def outbox(email: str = Query(max_length=254)):
+        """Dev only: the emails that would have been sent, newest first."""
+        with Session() as s:
+            rows = s.scalars(select(OutboxEmail).where(OutboxEmail.to == email.lower())
+                             .order_by(OutboxEmail.id.desc()).limit(20)).all()
+            return [{"subject": r.subject, "body": r.body, "created_at": r.created_at} for r in rows]
+
+
+# --- memory ---
+
+
+@app.get("/profile")
+def profile(user_id: int = Depends(current_user)):
+    with Session() as s:
+        interests = s.scalars(
+            select(Interest).where(Interest.user_id == user_id).order_by(Interest.last_mentioned.desc())
+        ).all()
+        return [
+            {
+                "id": i.id,
+                "name": i.name,
+                "status": i.status,
+                "source": i.source,
+                "first_seen": i.first_seen,
+                "last_mentioned": i.last_mentioned,
+                "facts": [{"id": f.id, "key": f.key, "value": f.value, "learned_at": f.learned_at} for f in i.facts],
+            }
+            for i in interests
+        ]
+
+
+@app.patch("/interests/{interest_id}")
+def update_interest(interest_id: int, body: InterestIn, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        _owned_interest(s, user_id, interest_id).status = body.status
+    return {"id": interest_id, "status": body.status}
+
+
+@app.delete("/interests/{interest_id}", status_code=204)
+def delete_interest(interest_id: int, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        interest = _owned_interest(s, user_id, interest_id)
+        s.execute(delete(Fact).where(Fact.interest_id == interest.id))
+        s.delete(interest)
+
+
+@app.patch("/facts/{fact_id}")
+def update_fact(fact_id: int, body: FactIn, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        fact = _owned_fact(s, user_id, fact_id)
+        fact.value, fact.learned_at = body.value.strip(), now()
+        return {"id": fact.id, "key": fact.key, "value": fact.value}
+
+
+@app.delete("/facts/{fact_id}", status_code=204)
+def delete_fact(fact_id: int, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        s.delete(_owned_fact(s, user_id, fact_id))
+
+
+# --- journal ---
+
+
+class PromptsIn(BaseModel):
+    """Morning: grateful (3), great (what would make today great), kind (a kind word to self).
+    Evening: good (3 good things), better (what would have made today better)."""
+
+    model_config = {"extra": "forbid"}
+    grateful: list[Annotated[str, Field(max_length=300)]] | None = Field(default=None, max_length=3)
+    great: str | None = Field(default=None, max_length=300)
+    kind: str | None = Field(default=None, max_length=300)
+    good: list[Annotated[str, Field(max_length=300)]] | None = Field(default=None, max_length=3)
+    better: str | None = Field(default=None, max_length=300)
+
+
+class DayIn(BaseModel):
+    mood: int | None = Field(default=None, ge=1, le=5)
+    activities: list[Annotated[str, Field(max_length=30)]] | None = Field(default=None, max_length=12)
+    text: str | None = Field(default=None, max_length=20000)
+    prompts: PromptsIn | None = None
+
+
+@app.get("/days")
+def days(start: date, end: date, user_id: int = Depends(current_user)):
+    """Per-day summary for the calendar: only days that have something."""
+    if end < start or (end - start).days > 400:
+        raise HTTPException(422, "Range must be 0 to 400 days")
+    with Session() as s:
+        user = s.get(User, user_id)
+        by_day = _messages_by_day(s, user, start, end)
+        entries = {e.day: e for e in s.scalars(
+            select(Entry).where(Entry.user_id == user_id, Entry.day >= start, Entry.day <= end))}
+        photos = dict(s.execute(select(Photo.day, func.count()).where(
+            Photo.user_id == user_id, Photo.day >= start, Photo.day <= end).group_by(Photo.day)).all())
+    out = []
+    for d in sorted(set(by_day) | set(entries) | set(photos)):
+        e = entries.get(d)
+        out.append({
+            "day": d,
+            "mood": e.mood if e else None,
+            "activities": e.activities if e else [],
+            "has_entry": bool(e and e.text),
+            "messages": len(by_day.get(d, [])),
+            "photos": photos.get(d, 0),
+        })
+    return out
+
+
+@app.get("/days/{day}")
+def day_detail(day: date, user_id: int = Depends(current_user)):
+    with Session() as s:
+        user = s.get(User, user_id)
+        messages = _messages_by_day(s, user, day, day).get(day, [])
+        entry = s.scalar(select(Entry).where(Entry.user_id == user_id, Entry.day == day))
+        interests = s.scalars(
+            select(Interest.name).where(Interest.user_id == user_id, Interest.status != "dropped")
+            .order_by(Interest.last_mentioned.desc())
+        ).all()
+        photos = [{"id": p.id, "width": p.width, "height": p.height} for p in s.execute(
+            select(Photo.id, Photo.width, Photo.height).where(Photo.user_id == user_id, Photo.day == day).order_by(Photo.id))]
+    data = _entry(entry) if entry else _entry(Entry(day=day, activities=[], prompts={}, written_from=0))
+    data["messages"] = messages
+    data["stale"] = bool(messages) and data["text_by"] != "user" and len(messages) > data["written_from"]
+    data["suggestions"] = list(dict.fromkeys([*interests, *DEFAULT_ACTIVITIES]))
+    data["photos"] = photos
+    return data
+
+
+@app.patch("/days/{day}")
+def update_day(day: date, body: DayIn, user_id: int = Depends(current_user)):
+    changes = body.model_dump(exclude_unset=True)
+    with Session.begin() as s:
+        user = s.get(User, user_id)
+        if day > _today(user) + timedelta(days=1):
+            raise HTTPException(422, "That day hasn't happened yet")
+        entry = _get_entry(s, user_id, day)
+        if "mood" in changes:
+            entry.mood = changes["mood"]
+        if "activities" in changes:
+            cleaned = [a.strip().lower()[:30] for a in changes["activities"] or [] if a.strip()]
+            entry.activities = list(dict.fromkeys(cleaned))
+        if "text" in changes:
+            text = (changes["text"] or "").strip()
+            # Clearing the entry hands it back to Lifelog; writing it makes it theirs.
+            entry.text, entry.text_by = (text, "user") if text else (None, None)
+        if "prompts" in changes:
+            entry.prompts = {**entry.prompts, **{k: v for k, v in (changes["prompts"] or {}).items() if v is not None}}
+        s.flush()
+        return _entry(entry)
+
+
+@app.post("/days/{day}/write")
+def write_day(day: date, force: bool = False, user_id: int = Depends(current_user)):
+    """Lifelog writes the day's entry from that day's chat. Never overwrites the user's own text unless forced."""
+    with Session() as s:
+        user = s.get(User, user_id)
+        messages = _messages_by_day(s, user, day, day).get(day, [])
+        entry = s.scalar(select(Entry).where(Entry.user_id == user_id, Entry.day == day))
+        notes = _notes(entry) if entry else ""
+        if entry and entry.text_by == "user" and not force:
+            raise HTTPException(409, "You wrote this one yourself")
+    if not messages and not notes:
+        raise HTTPException(422, "Nothing to write from yet")
+    try:
+        text = llm.write_entry(day.strftime("%A %d %B %Y"), notes, [m for m in messages if m["role"] == "user"])
+    except llm.Unavailable as e:
+        log.exception("entry writing failed for user %s", user_id)
+        raise HTTPException(502, "Lifelog couldn't write it right now") from e
+    with Session.begin() as s:
+        entry = _get_entry(s, user_id, day)
+        entry.text, entry.text_by, entry.written_from = text, "ai", len(messages)
+        s.flush()
+        return _entry(entry)
+
+
+@app.get("/insights")
+def insights(user_id: int = Depends(current_user)):
+    with Session() as s:
+        user = s.get(User, user_id)
+        today = _today(user)
+        # ponytail: streaks and patterns look back 400 days; widen if someone journals longer than that
+        start = today - timedelta(days=400)
+        message_days = set(_messages_by_day(s, user, start, today))
+        entries = s.scalars(select(Entry).where(Entry.user_id == user_id, Entry.day >= start)).all()
+    active_days = message_days | {e.day for e in entries if e.mood or e.text or e.prompts}
+    moods = {e.day: e.mood for e in entries if e.mood}
+
+    monday = today - timedelta(days=today.weekday())
+
+    def avg(days: list[date]) -> float | None:
+        values = [moods[d] for d in days if d in moods]
+        return round(sum(values) / len(values), 1) if values else None
+
+    return {
+        "today": today,
+        "streak": _streak(active_days, today),
+        "days_journaled": len(active_days),
+        "mood_week": {
+            "this_week": avg([monday + timedelta(days=i) for i in range(7)]),
+            "last_week": avg([monday - timedelta(days=7 - i) for i in range(7)]),
+        },
+        "patterns": _patterns([e for e in entries if e.mood and e.day > today - timedelta(days=90)]),
+        "year": [{"day": d, "mood": m} for d, m in sorted(moods.items()) if d > today - timedelta(days=371)],
+    }
+
+
+@app.get("/reflections")
+def reflections(user_id: int = Depends(current_user)):
+    with Session() as s:
+        rows = s.scalars(select(Reflection).where(Reflection.user_id == user_id).order_by(Reflection.week.desc()))
+        return [{"week": r.week, "content": r.content, "created_at": r.created_at} for r in rows]
+
+
+@app.post("/reflections/{week}", status_code=201)
+def write_reflection(week: date, user_id: int = Depends(current_user)):
+    """Lifelog's look back at the week starting on `week` (a Monday). Writing it again replaces it."""
+    if week.weekday() != 0:
+        raise HTTPException(422, "Weeks start on a Monday")
+    end = week + timedelta(days=6)
+    with Session() as s:
+        user = s.get(User, user_id)
+        if week > _today(user):
+            raise HTTPException(422, "That week hasn't started yet")
+        by_day = _messages_by_day(s, user, week, end)
+        entries = {e.day: e for e in s.scalars(
+            select(Entry).where(Entry.user_id == user_id, Entry.day >= week, Entry.day <= end))}
+    lines = []
+    for d in (week + timedelta(days=i) for i in range(7)):
+        e = entries.get(d)
+        said = " ".join(m["text"] for m in by_day.get(d, []) if m["role"] == "user")
+        body = (e.text if e and e.text else said)[:1500]
+        notes = _notes(e) if e else ""
+        if body or notes:
+            lines.append(f"{d:%A %d %B}: {notes} {body}".strip())
+    if not lines:
+        raise HTTPException(422, "Nothing in your journal that week yet")
+    try:
+        content = llm.reflect(f"{week:%d %B} to {end:%d %B %Y}", "\n".join(lines))
+    except llm.Unavailable as e:
+        log.exception("reflection failed for user %s", user_id)
+        raise HTTPException(502, "Lifelog couldn't write it right now") from e
+    with Session.begin() as s:
+        row = s.scalar(select(Reflection).where(Reflection.user_id == user_id, Reflection.week == week))
+        if row is None:
+            row = Reflection(user_id=user_id, week=week, content=content)
+            s.add(row)
+        row.content, row.created_at = content, now()
+    return {"week": week, "content": content}
+
+
+# --- passcode lock ---
+
+
+@app.put("/me/pin")
+def set_pin(body: PinIn, user_id: int = Depends(current_user)):
+    """Turn the passcode on, or change it (needs the current one). Returns an unlock token for this session."""
+    with Session.begin() as s:
+        lock = s.get(Lock, user_id)
+        if lock and not (body.current and _pin_ok(body.current, lock.pin_hash)):
+            raise HTTPException(403, "The current passcode is wrong")
+        if lock is None:
+            lock = Lock(user_id=user_id, pin_hash="")
+            s.add(lock)
+        lock.pin_hash, lock.failures, lock.blocked_until = _pin_hash(body.pin), 0, None
+        return {"unlock": _start_unlock(lock)}
+
+
+@app.post("/me/pin/disable", status_code=204)
+def disable_pin(body: UnlockIn, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        lock = s.get(Lock, user_id)
+        if lock is not None and not _pin_ok(body.pin, lock.pin_hash):
+            raise HTTPException(403, "That passcode is wrong")
+        if lock is not None:
+            s.delete(lock)
+
+
+@app.post("/unlock")
+def unlock(body: UnlockIn, user_id: int = Depends(any_user)):
+    with Session.begin() as s:
+        lock = s.get(Lock, user_id, with_for_update=True)
+        if lock is None:
+            return {"unlock": None}  # nothing to unlock
+        if lock.blocked_until and lock.blocked_until > now():
+            outcome = "blocked"
+        elif _pin_ok(body.pin, lock.pin_hash):
+            lock.failures = 0
+            return {"unlock": _start_unlock(lock)}
+        else:
+            # Count the miss and commit it before answering, so retries can't skip the pause.
+            lock.failures += 1
+            if lock.failures >= MAX_TRIES:
+                lock.failures, lock.blocked_until = 0, now() + BLOCK_FOR
+            outcome = "wrong"
+    if outcome == "blocked":
+        raise HTTPException(429, "Too many tries. Wait a few minutes.")
+    raise HTTPException(403, "That passcode is wrong")
+
+
+@app.post("/me/pin/reset", status_code=204)
+def reset_pin(body: auth.PasswordIn, user_id: int = Depends(any_user)):
+    """Forgot the passcode: the account password removes it."""
+    confirm_password(user_id, body.password)
+    with Session.begin() as s:
+        lock = s.get(Lock, user_id)
+        if lock is not None:
+            s.delete(lock)
+
+
+@app.post("/lock", status_code=204)
+def lock_now(user_id: int = Depends(any_user)):
+    with Session.begin() as s:
+        lock = s.get(Lock, user_id)
+        if lock is not None:
+            lock.unlock_hash = lock.unlock_until = None
+
+
+# --- on this day ---
+
+
+@app.get("/days/{day}/memories")
+def memories(day: date, user_id: int = Depends(current_user)):
+    """The same date a week, a month and one to five years earlier, where there is something to show."""
+    targets = [("A week ago", day - timedelta(days=7)), ("A month ago", _months_back(day, 1))] + [
+        ("A year ago" if n == 1 else f"{n} years ago", _months_back(day, 12 * n)) for n in range(1, 6)
+    ]
+    out = []
+    with Session() as s:
+        user = s.get(User, user_id)
+        for label, d in targets:
+            messages = _messages_by_day(s, user, d, d).get(d, [])
+            entry = s.scalar(select(Entry).where(Entry.user_id == user_id, Entry.day == d))
+            photo = s.scalar(select(Photo.id).where(Photo.user_id == user_id, Photo.day == d).order_by(Photo.id).limit(1))
+            if not (messages or photo or (entry and (entry.mood or entry.text or entry.prompts))):
+                continue
+            said = next((m["text"] for m in messages if m["role"] == "user"), "")
+            text = entry.text if entry and entry.text else said
+            out.append({"label": label, "day": d, "mood": entry.mood if entry else None, "text": text[:280],
+                        "photo": photo})
+    return out
+
+
+# --- search + tags ---
+
+
+@app.get("/search")
+def search(
+    q: str = Query(default="", max_length=100),
+    tag: str = Query(default="", max_length=30),
+    mood: int | None = Query(default=None, ge=1, le=5),
+    user_id: int = Depends(current_user),
+):
+    """Days whose entry, prompt answers or chat mention `q`, optionally only days with a tag or a mood."""
+    q, tag = q.strip(), tag.strip().lower()
+    if not (q or tag or mood):
+        raise HTTPException(422, "Search for a word, a tag or a mood")
+    if q and len(q) < 2:
+        raise HTTPException(422, "Search for at least 2 letters")
+    with Session() as s:
+        user = s.get(User, user_id)
+        entries = {e.day: e for e in s.scalars(select(Entry).where(Entry.user_id == user_id))}
+        first = s.scalar(select(func.min(Conversation.at)).where(Conversation.user_id == user_id))
+        # ponytail: scans every chat in Python; switch to Postgres full-text search (tsvector) when it gets slow
+        by_day = _messages_by_day(s, user, first.astimezone(ZoneInfo(user.timezone)).date(), _today(user)) if first else {}
+        photos = dict(s.execute(select(Photo.day, func.count()).where(Photo.user_id == user_id).group_by(Photo.day)).all())
+    results = []
+    for d in sorted(set(entries) | set(by_day), reverse=True):
+        e = entries.get(d)
+        if (tag and not (e and tag in e.activities)) or (mood and not (e and e.mood == mood)):
+            continue
+        texts = ([("entry", e.text)] if e and e.text else []) + [("prompt", t) for t in _prompt_texts(e)] + [
+            ("chat", m["text"]) for m in by_day.get(d, [])
+        ]
+        if q:
+            snippets = [{"source": src, "text": _snippet(t, q)} for src, t in texts if q.lower() in t.lower()][:3]
+            if not snippets:
+                continue
+        else:
+            snippets = [{"source": texts[0][0], "text": texts[0][1][:200]}] if texts else []
+        results.append({"day": d, "mood": e.mood if e else None, "activities": e.activities if e else [],
+                        "snippets": snippets, "photos": photos.get(d, 0)})
+    return {"results": results[:100], "total": len(results)}
+
+
+@app.get("/tags")
+def tags(user_id: int = Depends(current_user)):
+    with Session() as s:
+        lists = s.scalars(select(Entry.activities).where(Entry.user_id == user_id)).all()
+    return [{"tag": t, "days": n} for t, n in Counter(a for acts in lists for a in acts).most_common()]
+
+
+# --- photos ---
+
+
+@app.post("/days/{day}/photos", status_code=201)
+async def add_photo(day: date, request: Request, user_id: int = Depends(current_user)):
+    """Raw image bytes in the body. Re-encoded as WebP, at most 2000px, without EXIF (so no GPS location)."""
+    if int(request.headers.get("content-length") or 0) > MAX_PHOTO_BYTES:
+        raise HTTPException(413, "Photos are up to 12 MB")
+    data = await request.body()
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(413, "Photos are up to 12 MB")
+    return await run_in_threadpool(_save_photo, user_id, day, data)
+
+
+@app.get("/photos/{photo_id}")
+def get_photo(photo_id: int, user_id: int = Depends(current_user)):
+    with Session() as s:
+        p = s.get(Photo, photo_id)
+        if p is None or p.user_id != user_id:
+            raise HTTPException(404, "Not found")
+        return Response(p.data, media_type=p.mime, headers={"Cache-Control": "private, no-store"})
+
+
+@app.delete("/photos/{photo_id}", status_code=204)
+def delete_photo(photo_id: int, user_id: int = Depends(current_user)):
+    with Session.begin() as s:
+        p = s.get(Photo, photo_id)
+        if p is None or p.user_id != user_id:
+            raise HTTPException(404, "Not found")
+        s.delete(p)
+
+
+# --- voice notes ---
+
+
+@app.post("/transcribe")
+async def transcribe(request: Request, user_id: int = Depends(current_user)):
+    """Raw audio bytes from the browser's recorder. Returns the words for the message box; the audio is not kept."""
+    limiter.check(f"voice:{user_id}", 10, 60)
+    if int(request.headers.get("content-length") or 0) > MAX_VOICE_BYTES:
+        raise HTTPException(413, "Voice notes are up to 5 MB")
+    data = await request.body()
+    if len(data) > MAX_VOICE_BYTES:
+        raise HTTPException(413, "Voice notes are up to 5 MB")
+    try:
+        return {"text": await run_in_threadpool(voice.transcribe, data)}
+    except voice.Unusable as e:
+        raise HTTPException(422, "That voice note couldn't be read") from e
+
+
+# --- helpers ---
+
+
+def _pin_hash(pin: str, salt: bytes | None = None) -> str:
+    salt = salt or os.urandom(16)
+    return f"{salt.hex()}${hashlib.scrypt(pin.encode(), salt=salt, n=2**14, r=8, p=1).hex()}"
+
+
+def _pin_ok(pin: str, stored: str) -> bool:
+    salt = stored.split("$")[0]
+    return hmac.compare_digest(_pin_hash(pin, bytes.fromhex(salt)), stored)
+
+
+def _start_unlock(lock: Lock) -> str:
+    token = secrets.token_urlsafe(32)
+    lock.unlock_hash, lock.unlock_until = digest(token), now() + UNLOCK_FOR
+    return token
+
+
+def _months_back(d: date, months: int) -> date:
+    y, m = divmod(d.year * 12 + d.month - 1 - months, 12)
+    return date(y, m + 1, min(d.day, calendar.monthrange(y, m + 1)[1]))  # 31 March -> 28/29 February
+
+
+def _prompt_texts(e: Entry | None) -> list[str]:
+    if e is None:
+        return []
+    values = [v for v in (e.prompts or {}).values()]
+    return [t for v in values for t in (v if isinstance(v, list) else [v]) if t]
+
+
+def _snippet(text: str, q: str) -> str:
+    i = text.lower().find(q.lower())
+    start, end = max(0, i - 60), min(len(text), i + len(q) + 80)
+    return ("..." if start else "") + text[start:end] + ("..." if end < len(text) else "")
+
+
+def _save_photo(user_id: int, day: date, data: bytes) -> dict:
+    try:
+        with Image.open(io.BytesIO(data)) as original:
+            if original.format not in {"JPEG", "PNG", "WEBP", "GIF"}:
+                raise ValueError(original.format)
+            # Turn it upright first; re-encoding then drops all metadata, GPS location included.
+            img = ImageOps.exif_transpose(original).convert("RGB")
+        img.thumbnail((2000, 2000))
+        out = io.BytesIO()
+        img.save(out, "WEBP", quality=82)
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        raise HTTPException(422, "That file isn't a photo Lifelog can read") from e
+    with Session.begin() as s:
+        user = s.get(User, user_id)
+        if day > _today(user) + timedelta(days=1):
+            raise HTTPException(422, "That day hasn't happened yet")
+        count = s.scalar(select(func.count()).select_from(Photo).where(Photo.user_id == user_id, Photo.day == day))
+        if count >= PHOTOS_PER_DAY:
+            raise HTTPException(409, f"Up to {PHOTOS_PER_DAY} photos a day")
+        photo = Photo(user_id=user_id, day=day, mime="image/webp", data=out.getvalue(), width=img.width, height=img.height)
+        s.add(photo)
+        s.flush()
+        return {"id": photo.id, "width": photo.width, "height": photo.height}
+
+
+def _today(user: User) -> date:
+    return now().astimezone(ZoneInfo(user.timezone)).date()
+
+
+def _messages_by_day(s, user: User, start: date, end: date) -> dict[date, list[dict]]:
+    """The user's messages from start to end (inclusive), grouped by day in their time zone."""
+    tz = ZoneInfo(user.timezone)
+    since = datetime.combine(start - timedelta(days=2), datetime.min.time(), tz)  # conversations can span midnight
+    until = datetime.combine(end + timedelta(days=1), datetime.max.time(), tz)
+    convos = s.scalars(
+        select(Conversation)
+        .where(Conversation.user_id == user.id, Conversation.at >= since, Conversation.at <= until)
+        .order_by(Conversation.id)
+    )
+    out: dict[date, list[dict]] = {}
+    for c in convos:
+        for m in c.transcript:
+            d = datetime.fromisoformat(m["at"]).astimezone(tz).date()
+            if start <= d <= end:
+                out.setdefault(d, []).append(m)
+    return out
+
+
+def _get_entry(s, user_id: int, day: date) -> Entry:
+    entry = s.scalar(select(Entry).where(Entry.user_id == user_id, Entry.day == day))
+    if entry is None:
+        entry = Entry(user_id=user_id, day=day, activities=[], prompts={})
+        s.add(entry)
+    return entry
+
+
+def _entry(e: Entry) -> dict:
+    return {
+        "day": e.day,
+        "mood": e.mood,
+        "activities": e.activities,
+        "text": e.text,
+        "text_by": e.text_by,
+        "written_from": e.written_from or 0,
+        "prompts": e.prompts,
+    }
+
+
+def _notes(e: Entry) -> str:
+    """The day's mood, activities and prompt answers as one line, for Lifelog and the entry writer."""
+    p = e.prompts or {}
+    parts = [
+        f"mood {MOODS[e.mood]} ({e.mood} of 5)" if e.mood else "",
+        f"did: {', '.join(e.activities)}" if e.activities else "",
+        f"grateful for: {'; '.join(x for x in p.get('grateful', []) if x)}" if any(p.get("grateful", [])) else "",
+        f"hoped today would be great because: {p['great']}" if p.get("great") else "",
+        f"kind words to self: {p['kind']}" if p.get("kind") else "",
+        f"good things: {'; '.join(x for x in p.get('good', []) if x)}" if any(p.get("good", [])) else "",
+        f"could have been better: {p['better']}" if p.get("better") else "",
+    ]
+    return "; ".join(x for x in parts if x)
+
+
+def _streak(days: set[date], today: date) -> dict:
+    """Current run of journal days (still alive if today isn't done yet) and the longest run."""
+    current, d = 0, today if today in days else today - timedelta(days=1)
+    while d in days:
+        current, d = current + 1, d - timedelta(days=1)
+    longest = run = 0
+    prev = None
+    for d in sorted(days):
+        run = run + 1 if prev and d - prev == timedelta(days=1) else 1
+        longest, prev = max(longest, run), d
+    return {"current": current, "longest": longest}
+
+
+def _patterns(entries: list[Entry]) -> list[dict]:
+    """How mood differs on days with each activity. Needs 3+ days with and 3+ without to say anything."""
+    out = []
+    for activity in {a for e in entries for a in e.activities}:
+        with_ = [e.mood for e in entries if activity in e.activities]
+        without = [e.mood for e in entries if activity not in e.activities]
+        if len(with_) >= 3 and len(without) >= 3:
+            a, b = sum(with_) / len(with_), sum(without) / len(without)
+            if abs(a - b) >= 0.3:
+                out.append({"activity": activity, "with": round(a, 1), "without": round(b, 1), "days": len(with_),
+                            "delta": round(a - b, 1)})
+    return sorted(out, key=lambda p: -abs(p["delta"]))[:6]
+
+
+def _owned_conversation(s, user_id: int, conversation_id: int, lock: bool = False) -> Conversation:
+    c = s.get(Conversation, conversation_id, with_for_update=lock)
+    if c is None or c.user_id != user_id:
+        raise HTTPException(404, "Not found")
+    return c
+
+
+def _summary(c: Conversation) -> dict:
+    return {
+        "id": c.id,
+        "title": c.title,
+        "started_by": c.started_by,
+        "trigger_reason": c.trigger_reason,
+        "at": c.transcript[0]["at"],
+        "last_at": c.transcript[-1]["at"],
+        "messages": len(c.transcript),
+        "preview": c.transcript[-1]["text"][:140],
+    }
+
+
+def _conversation(c: Conversation) -> dict:
+    return {**_summary(c), "transcript": c.transcript}
+
+
+def _owned_interest(s, user_id: int, interest_id: int) -> Interest:
+    interest = s.get(Interest, interest_id)
+    if interest is None or interest.user_id != user_id:
+        raise HTTPException(404, "Not found")
+    return interest
+
+
+def _owned_fact(s, user_id: int, fact_id: int) -> Fact:
+    fact = s.get(Fact, fact_id)
+    if fact is None:
+        raise HTTPException(404, "Not found")
+    _owned_interest(s, user_id, fact.interest_id)
+    return fact
+
+
+def _profile(s, user: User) -> str:
+    interests = s.scalars(
+        select(Interest).where(Interest.user_id == user.id, Interest.status == "active").order_by(Interest.id)
+    ).all()
+    local = now().astimezone(ZoneInfo(user.timezone))
+    lines = [f"It is {local:%A %d %B %Y, %H:%M} where they are."]
+    if user.name:
+        lines.append(f"Their name is {user.name}.")
+    today = s.scalar(select(Entry).where(Entry.user_id == user.id, Entry.day == local.date()))
+    if today:
+        notes = _notes(today)
+        if notes:
+            lines.append(f"From their journal today: {notes}")
+    lines.append("What you remember about them:")
+    for i in interests:
+        facts = "; ".join(f"{f.key}: {f.value}" for f in i.facts)
+        lines.append(f"- {i.name}" + (f" ({facts})" if facts else ""))
+    if not interests:
+        lines.append("- nothing yet")
+    return "\n".join(lines)
+
+
+def _record_engagement(s, convo: Conversation) -> None:
+    t = convo.transcript
+    first_reply = next((m for prev, m in zip(t, t[1:]) if prev["role"] == "assistant" and m["role"] == "user"), None)
+    e = s.get(Engagement, convo.id)
+    if e is None:
+        e = Engagement(conversation_id=convo.id)
+        s.add(e)
+    e.replied = first_reply is not None
+    e.reply_length = len(first_reply["text"].split()) if first_reply else 0
+    e.session_seconds = int((datetime.fromisoformat(t[-1]["at"]) - datetime.fromisoformat(t[0]["at"])).total_seconds())
+
+
+def learn(user_id: int, conversation_id: int, recent: list[dict], needs_title: bool) -> None:
+    """After each exchange: remember interests and facts, queue a follow-up question, and title a new chat."""
+    with Session() as s:
+        interests = s.scalars(select(Interest).where(Interest.user_id == user_id)).all()
+        known = {i.name: [f.key for f in i.facts] for i in interests}
+        dropped = [i.name for i in interests if i.status == "dropped"]
+    found = llm.extract(known, dropped, recent, needs_title)
+
+    with Session.begin() as s:
+        for item in found["interests"]:
+            name = item["name"].strip().lower()[:100]
+            interest = s.scalar(select(Interest).where(Interest.user_id == user_id, Interest.name == name))
+            if interest is not None and interest.status == "dropped":
+                continue  # dropped stays dropped
+            if interest is None:
+                interest = Interest(user_id=user_id, name=name, source="chat", confidence=1.0)
+                s.add(interest)
+                s.flush()
+            # They said it themselves: full confidence, and a fading interest comes back to active.
+            interest.confidence, interest.status = 1.0, "active"
+            interest.last_mentioned = interest.last_confirmed = now()
+            for f in item["facts"]:
+                key = f["key"].strip().lower()[:100]
+                fact = s.scalar(select(Fact).where(Fact.interest_id == interest.id, Fact.key == key))
+                if fact is None:
+                    fact = Fact(interest_id=interest.id, key=key)
+                    s.add(fact)
+                fact.value, fact.learned_at = f["value"].strip(), now()
+        user = s.get(User, user_id)
+        if user is None:
+            return  # account deleted while this was running
+        notify.add_follow_up(s, user, found.get("open_thread", ""), found.get("open_thread_reason", ""))
+        convo = s.get(Conversation, conversation_id) if needs_title else None
+        if convo is not None and convo.title is None and found.get("title", "").strip():
+            convo.title = found["title"].strip()[:80]

@@ -1,0 +1,783 @@
+{
+  "person": {
+    "name": "Hammad",
+    "full_name": "Mohammad Hammad Sarfraz",
+    "email": "hammad@lifelog.dev",
+    "timezone": "Asia/Karachi"
+  },
+  "interests": [
+    {
+      "name": "docurag",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "what": "a 7-agent LangGraph RAG chatbot with hybrid BM25 and vector search",
+        "problem": "p95 latency of 9.4 seconds",
+        "fix": "a semantic cache at 0.95 similarity, corpus version in the key",
+        "result": "p95 down to 3.1 seconds, 34% cache hits"
+      }
+    },
+    {
+      "name": "work",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "role": "Software Engineer (AI and Backend) at Taleemabad since May 2025",
+        "reviewer": "Saad, a thorough senior engineer",
+        "lead": "Faizan",
+        "incident": "Redis memory spike on Wednesday night, Celery results that never expired",
+        "demo": "Meetings MCP server, 500+ meetings behind row-level security"
+      }
+    },
+    {
+      "name": "evalforge",
+      "first": -10,
+      "last": 0,
+      "facts": {
+        "what": "an LLM-as-judge evaluation platform he builds on weekends",
+        "rubric": "faithfulness, relevance and citations, scored 1 to 5 with a reason",
+        "position bias": "the judge preferred the first answer, fixed by swapping the order",
+        "first real test": "cached and fresh DocuRAG answers scored 4.3 and 4.4"
+      }
+    },
+    {
+      "name": "gym",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "split": "push, pull, legs",
+        "deadlift": "new PR of 175kg, up from 170kg",
+        "goal": "180kg before the year ends",
+        "shoulder": "right shoulder niggle, safety squat bar and face pulls for now",
+        "spotter": "Bilal"
+      }
+    },
+    {
+      "name": "philosophy",
+      "first": -8,
+      "last": -1,
+      "facts": {
+        "circle": "Sunday reading circle with Daniyal, Mariam and Taimoor",
+        "position": "defends Kant's categorical imperative",
+        "rival": "Daniyal, firmly on Nietzsche's side",
+        "nietzsche": "reading Beyond Good and Evil",
+        "aristotle": "Nicomachean Ethics, Book II and the mean"
+      }
+    },
+    {
+      "name": "hegel",
+      "first": -8,
+      "last": -3,
+      "facts": {
+        "book": "Phenomenology of Spirit",
+        "gave up on": "Force and the Understanding",
+        "clicked": "paragraph 178, self-consciousness exists only in being acknowledged"
+      }
+    },
+    {
+      "name": "family",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "home": "lives in Islamabad with Ammi, Abbu and his younger sister Hira",
+        "hira": "mid-terms this fortnight, he tutored her for statistics",
+        "ammi": "nihari for Sunday lunch",
+        "abbu": "took everyone out for karahi when Hira finished"
+      }
+    },
+    {
+      "name": "spanish",
+      "first": -11,
+      "last": -3,
+      "status": "dropped",
+      "facts": {
+        "attempt": "fourth restart on Duolingo",
+        "streak": "died at five days",
+        "end": "deleted the app on Friday"
+      }
+    }
+  ],
+  "days": [
+    {
+      "offset": -11,
+      "mood": 4,
+      "activities": ["docurag", "gym", "family", "spanish"],
+      "prompts": {
+        "good": ["Bench moved well, 95 for 5", "Restarted Spanish", "Chai with Abbu after the gym"],
+        "better": "Checking the latency dashboard before standup, not during"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Standup was rough. Someone from the training team said DocuRAG takes forever to answer, so I checked the dashboard and the p95 is 9.4 seconds. I knew it was slow-ish, but not go-make-chai slow. Seven agents, hybrid search, a cross-encoder reranker and a web search fallback with a 5 second timeout, so there are plenty of suspects. Tomorrow's puzzle.\n\nI restarted Duolingo Spanish this morning, my fourth attempt, mostly because a guy at work came back from Madrid and now says vale in standup.\n\nPush day went well. Bench felt smooth for once, 95 for 5, and my shoulder behaved. Chai with Abbu afterwards. When I got home Hira had taken over the dining table with notes, since her mid-terms start Monday. She's fine until she opens statistics, and then it's somehow my fault for doing data science."
+      },
+      "chats": [
+        {
+          "at": "08:20",
+          "title": "Restarting Spanish, fourth time",
+          "messages": [
+            ["me", "Restarted Duolingo Spanish this morning. Fourth attempt. The owl and I have history."],
+            ["ai", "Ha, a complicated relationship. What pulled you back this time?"],
+            ["me", "A guy at work came back from Madrid and now says 'vale' in standup. I felt left out."],
+            ["ai", "Peer pressure by a single word, that's powerful stuff. Vale is a good one to have in your pocket."]
+          ]
+        },
+        {
+          "at": "13:05",
+          "title": "DocuRAG is too slow",
+          "messages": [
+            ["me", "Standup was rough. Someone from the training team said DocuRAG takes 'forever' to answer. Checked the dashboard, p95 is 9.4 seconds."],
+            ["ai", "Oof, that's a hard thing to hear in front of everyone. Did you know it had got that slow?"],
+            ["me", "I knew slow-ish. I didn't know 'go make chai while it thinks' slow."],
+            ["ai", "Ha, chai-length answers. Any guesses where the time is going?"],
+            ["me", "Seven agents, hybrid search, a cross-encoder reranker and a web search fallback with a 5 second timeout. Take your pick."],
+            ["ai", "That's a lot of suspects for one question. Sounds like tomorrow has a puzzle in it."]
+          ]
+        },
+        {
+          "at": "21:30",
+          "title": "Push day and exam season",
+          "messages": [
+            ["me", "Push day done. Bench felt smooth for once, 95 for 5. Shoulder behaved."],
+            ["ai", "Nice, the smooth days are rare. Good to hear the shoulder kept quiet."],
+            ["me", "Came home and Hira has taken over the dining table with notes. Her mid-terms start Monday."],
+            ["ai", "Ah, exam season has officially arrived in your house. How's she holding up?"],
+            ["me", "Fine until she opens statistics. Then she looks at me like it's my fault because I did data science."],
+            ["ai", "Ha, you are the nearest statistician. She knows exactly who to blame."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -10,
+      "mood": 3,
+      "activities": ["docurag", "evalforge", "late night"],
+      "prompts": {
+        "grateful": ["Logs that actually had timestamps", "Jummah and a quiet afternoon", "Ammi leaving parathas in the oven for me"],
+        "better": "Stopping at a reasonable hour"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Spent the morning profiling DocuRAG. The cross-encoder reranker eats about 2.5 seconds, and the web search fallback fires far more often than it should, which was the real surprise. I also pulled a week of logs, and around 30% of the questions are the same question reworded, mostly about teacher leave. So the plan is a semantic cache: if a new question is close enough to an old one, serve the old answer and skip the whole pipeline.\n\nAfter Jummah the afternoon was quiet. At night I opened EvalForge and started the rubric scoring module. The judge model scores faithfulness, relevance and citations from 1 to 5 and has to explain why. I fixed a bug where it wrote five instead of 5 and broke my parser. Ammi left parathas in the oven for me. I said one more test three times and kept going."
+      },
+      "chats": [
+        {
+          "at": "12:40",
+          "title": "Found where the time goes",
+          "messages": [
+            ["me", "Profiled DocuRAG all morning. The reranker eats about 2.5 seconds, and the web search fallback fires way more often than it should."],
+            ["ai", "Two culprits, then. Was the fallback the surprise?"],
+            ["me", "Huge surprise. I also pulled a week of logs and around 30% of questions are the same question reworded. 'Leave policy for teachers', 'how many leaves do teachers get', 'teacher leave rules', on and on."],
+            ["ai", "Ha, everyone wants to know about leave. That pattern feels useful."],
+            ["me", "It is. Semantic cache. If a new question is close enough to an old one, serve the old answer and skip the whole pipeline."],
+            ["ai", "Oh, I like that. Seven agents getting a day off sounds good for everyone."]
+          ]
+        },
+        {
+          "at": "22:10",
+          "title": "EvalForge rubric scoring night",
+          "messages": [
+            ["me", "Weekend has officially started. Opening EvalForge. Tonight is the rubric scoring module."],
+            ["ai", "Your version of a Friday night out. What's the rubric scoring?"],
+            ["me", "Faithfulness, relevance, and whether it actually cites anything. The judge model gives 1 to 5 on each and has to explain why."],
+            ["ai", "Making it explain itself is a nice touch. Hopefully it's a kinder judge than standup was."]
+          ]
+        },
+        {
+          "at": "23:50",
+          "title": "One more test, apparently",
+          "messages": [
+            ["me", "Still going. Fixed a bug where the judge returned 'five' instead of 5 and broke my parser. Very human of it."],
+            ["ai", "Ha, a judge with a flair for words. How long are you planning to keep at it?"],
+            ["me", "Just one more test. I've said that three times now."],
+            ["ai", "The legendary one more test. Your bed will be there whenever you lose that argument."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -9,
+      "mood": 4,
+      "activities": ["gym", "evalforge", "spanish"],
+      "prompts": {
+        "great": "160 for a double that looked like 140",
+        "good": ["Pairwise judging works", "Woke up to Abbu's chai", "Bilal's hype"]
+      },
+      "photos": ["gym"],
+      "entry": {
+        "by": "user",
+        "text": "Bed at 3am, up at 10, phone on 4% battery energy. Worth it though, the parser is fixed.\n\nPull day saved me. 160 for a double on deadlift and it flew, Bilal said it looked like 140. PR is 170 and I want 180 before the year ends, maybe next Saturday.\n\nGot pairwise judging working in EvalForge, then caught the judge picking whichever answer came first 65% of the time. Now every pair runs twice, swapped. Spanish streak wobbling on day 3."
+      },
+      "chats": [
+        {
+          "at": "10:30",
+          "title": "Morning after EvalForge",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "You were still coding EvalForge close to midnight on Friday.",
+          "messages": [
+            ["ai", "Morning. Did the one more test ever end?"],
+            ["me", "At 3am. Woke up at 10 feeling like a phone on 4% battery."],
+            ["ai", "Oof. Was it at least worth it?"],
+            ["me", "Parser fixed, sleep destroyed. Fair trade. Ask me again after the gym."],
+            ["ai", "Deal. Hope the gym charges you back up."]
+          ]
+        },
+        {
+          "at": "14:20",
+          "title": "Pull day, deadlift moved fast",
+          "messages": [
+            ["me", "Pull day. Worked up to 160 for a double on deadlift and it flew. Bilal said it looked like 140."],
+            ["ai", "That's a great sign on 4% battery. What's your PR at the moment?"],
+            ["me", "170. I want 180 before the year ends. Thinking of testing it next Saturday."],
+            ["ai", "Next Saturday is close, in a fun way. Good thing to have on the calendar."],
+            ["me", "Took a picture of the bar for the chalk aesthetic. Mostly the chalk aesthetic."],
+            ["ai", "Ha, very serious lifter energy. The chalk does a lot."]
+          ]
+        },
+        {
+          "at": "21:45",
+          "title": "Judge likes going first",
+          "messages": [
+            ["me", "Got pairwise judging working in EvalForge. Then noticed the judge picks whichever answer comes first about 65% of the time."],
+            ["ai", "Ha, a judge with a favourite seat. That's a sneaky one to catch."],
+            ["me", "So now every pair runs twice with the order swapped, and it only counts if both runs agree."],
+            ["ai", "That's tidy. Feels like a proper weekend win."],
+            ["me", "Also haven't touched Spanish today. Day 3 and the streak is already wobbling."],
+            ["ai", "Wobbling isn't broken yet. The owl will definitely remind you, though."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -8,
+      "mood": 3,
+      "activities": ["family", "philosophy", "reading circle", "late night"],
+      "prompts": {
+        "grateful": ["Ammi's nihari", "Friends who will argue about Kant on a Sunday", "Mariam's biscuits"],
+        "better": "Losing an argument without sulking"
+      },
+      "photos": ["books"],
+      "entry": {
+        "by": "ai",
+        "text": "Ammi made nihari for lunch, and Abbu gave his yearly speech about how nihari was better in Old Delhi, a place he has never been. Hira ate with one hand and held her accounting notes with the other.\n\nReading circle got heated tonight. I said the categorical imperative still holds up: only act on a rule you'd want everyone to follow, and never treat people as just a means. Daniyal called it slave morality in a powdered wig. My comeback was weak. I said Nietzsche never had to manage a team, and he said neither did Kant, which was fair. Then he read out the bit where Nietzsche calls Kant a catastrophic spider and the whole table laughed. Mariam had to change the subject to biscuits.\n\nI came home rattled and tried to calm down with Hegel. I read the same page of Force and the Understanding four times."
+      },
+      "chats": [
+        {
+          "at": "13:00",
+          "title": "Nihari and Old Delhi stories",
+          "messages": [
+            ["me", "Ammi made nihari for lunch and Abbu gave his yearly speech about how nihari was better in Old Delhi. He has never been to Old Delhi."],
+            ["ai", "Ha, nostalgia for a place he's never visited takes real commitment. Was it good though?"],
+            ["me", "Unreal. Hira ate with one hand and held her accounting notes with the other."],
+            ["ai", "That's proper exam season dedication. Sounds like a lovely lunch."]
+          ]
+        },
+        {
+          "at": "22:40",
+          "title": "Kant versus Nietzsche, round one",
+          "messages": [
+            ["me", "Reading circle tonight. Daniyal and I got into it about Kant. Properly heated. Mariam had to change the subject to biscuits."],
+            ["ai", "Biscuit diplomacy, nice. What set it off?"],
+            ["me", "I said the categorical imperative still holds up. Only act on a rule you'd want everyone to follow, and never treat people as just a means. He said it's slave morality in a powdered wig."],
+            ["ai", "Annoyingly, that's a good line. What did you come back with?"],
+            ["me", "Something weak. I said Nietzsche never had to manage a team. He said neither did Kant. Which, fair."],
+            ["ai", "Ha, a draw on technicalities. You sound properly rattled though."],
+            ["me", "I am. He read out the bit where Nietzsche calls Kant a catastrophic spider and the whole table laughed."],
+            ["ai", "That's a rough one to sit through. No wonder it stuck with you."]
+          ]
+        },
+        {
+          "at": "23:50",
+          "title": "Hegel was not relaxing",
+          "messages": [
+            ["me", "Came home and tried to calm down with Hegel. Bad idea. Read the same page of Force and the Understanding four times."],
+            ["ai", "Hegel as a way to relax is a bold choice. Did any of it go in?"],
+            ["me", "One sentence. Then it left. Took a photo of my book stack as proof that I tried."],
+            ["ai", "The stack looks very determined. Some nights the book wins."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -7,
+      "mood": 4,
+      "activities": ["docurag", "gym", "family"],
+      "prompts": {
+        "good": ["The cache works", "Daniyal's spider gif", "The safety squat bar saved leg day"],
+        "kind": "You don't have to win every argument on the night."
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Daniyal sent me a spider gif at 7am, so I think we're fine after last night. I'm still right, though, and I'm rereading the Groundwork this week to come back with ammunition.\n\nThe first version of the semantic cache works. It embeds the question, looks for a cached one above 0.90 cosine similarity and serves that answer. At first it worked too well. Someone asked about leave policy for admin staff and it confidently served the answer for teachers. I bumped the threshold to 0.95, and now it only catches real rewordings, with a hit rate still around 30% on last week's logs.\n\nLeg day. My right shoulder twinged when I got under the bar for squats, so I switched to the safety squat bar. Legs destroyed, shoulder sulking. Hira had her accounting paper today. She said fine, with a face that said otherwise."
+      },
+      "chats": [
+        {
+          "at": "08:45",
+          "title": "After the Kant argument",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "You had a heated argument with Daniyal at reading circle on Sunday.",
+          "messages": [
+            ["ai", "Morning. Have you and Daniyal spoken since last night?"],
+            ["me", "He sent me a spider gif at 7am. So I think we're fine. I'm still right though."],
+            ["ai", "A spider gif at 7am is basically an olive branch. And of course you're still right."],
+            ["me", "Rereading the Groundwork this week. Coming back with ammunition."],
+            ["ai", "Round two, then. Mariam might need more biscuits."]
+          ]
+        },
+        {
+          "at": "13:30",
+          "title": "Semantic cache, first try",
+          "messages": [
+            ["me", "First version of the semantic cache works. Embed the question, look for a cached one above 0.90 cosine similarity, serve that answer."],
+            ["ai", "That was quick. How's it behaving?"],
+            ["me", "Too well. Someone asked about leave policy for admin staff and it confidently served the answer for teachers."],
+            ["ai", "Ha, close enough for the maths, wrong for the human. Very confident of it, too."],
+            ["me", "Bumped it to 0.95. Now it only catches real rewordings, and the hit rate on last week's logs is still around 30%."],
+            ["ai", "That's a really nice result for a Monday."]
+          ]
+        },
+        {
+          "at": "21:15",
+          "title": "Leg day, shoulder twinge",
+          "messages": [
+            ["me", "Leg day. Right shoulder twinged when I got under the bar for squats. Not pain exactly, more like it sent a strongly worded email."],
+            ["ai", "Ha, a strongly worded email. Did you keep going?"],
+            ["me", "Switched to the safety squat bar for the rest. Legs destroyed, shoulder sulking. Also Hira had her accounting paper today, she says 'fine' with a face that says otherwise."],
+            ["ai", "That face is a whole paragraph. Hope the next one feels better for her."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -6,
+      "mood": 2,
+      "activities": ["docurag", "code review", "late night", "spanish"],
+      "prompts": {
+        "better": "Not taking review comments personally"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Opened the PR for the semantic cache this morning, 600 lines with tests, and felt smug for about four hours. Then Saad reviewed it and left 14 comments. Most are fine. One says the cache will serve stale answers after we re-ingest documents, and he wants invalidation by document version. I have a 24 hour TTL, and he says 24 hours of a wrong leave policy means 24 hours of HR tickets. I think he's overthinking it. He also wrote 'why?' on a variable name, nothing else.\n\nIt's nearly midnight and I've rewritten my reply five times. Version one was rude, version five is passive aggressive in a professional font. None of them are going out tonight.\n\nMy Spanish streak died today at five days. The owl sent a sad notification and I felt nothing."
+      },
+      "chats": [
+        {
+          "at": "11:20",
+          "title": "Cache PR is up",
+          "messages": [
+            ["me", "Opened the PR for the semantic cache. 600 lines, tests included, feeling smug."],
+            ["ai", "Smug is fair after the leave policy saga. Who's reviewing?"],
+            ["me", "Saad. So my smugness has about four hours to live."],
+            ["ai", "Ha, enjoy it while it lasts."]
+          ]
+        },
+        {
+          "at": "17:40",
+          "title": "Saad left 14 comments",
+          "messages": [
+            ["me", "Saad left 14 comments. Most are fine. One says the cache will serve stale answers after we re-ingest documents and he wants invalidation by document version."],
+            ["ai", "Oof, fourteen at once is a lot. Which one's getting under your skin?"],
+            ["me", "The stale one. I've got a 24 hour TTL. He says 24 hours of a wrong leave policy means 24 hours of HR tickets. I think he's overthinking it."],
+            ["ai", "That one sounds like a real disagreement rather than a nitpick. Annoying when it lands on the bit you were proudest of."],
+            ["me", "He also wrote 'why?' on a variable name. Just 'why?'. Nothing else."],
+            ["ai", "A lone why is brutal. That would bug me too."]
+          ]
+        },
+        {
+          "at": "23:40",
+          "title": "Five drafts, zero sent",
+          "messages": [
+            ["me", "Nearly midnight and I've rewritten my reply to Saad five times. Version one was rude. Version five is passive aggressive in a professional font."],
+            ["ai", "Ha, the professional font is working hard. Sending any of them tonight?"],
+            ["me", "No. Also my Spanish streak died today, five days. The owl sent a sad notification and I felt nothing."],
+            ["ai", "Rest in peace, streak. Feeling nothing for the owl says a lot about today."],
+            ["me", "Going to bed. Allegedly."],
+            ["ai", "Allegedly is carrying a lot there. Goodnight."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -5,
+      "mood": 2,
+      "activities": ["code review", "family", "incident", "late night"],
+      "prompts": {
+        "grateful": ["Faizan staying on the call", "Hira finally getting p-values", "Ammi's biryani, for science"],
+        "kind": "You found it and fixed it. That's the job."
+      },
+      "photos": ["desk"],
+      "entry": {
+        "by": "ai",
+        "text": "Sent Saad a calm reply about the TTL in the end. He answered 'let's talk Thursday', which could mean anything. It feels like being called to the principal's office.\n\nIn the evening I taught Hira hypothesis testing for her stats paper tomorrow. She finally got p-values when I explained them with Ammi's biryani.\n\nThen at 11, the alert. Redis memory at 92% in production and climbing, Celery workers throwing errors. I got on a call with Faizan and found thousands of celery-task-meta keys that never expire. The bulk report export task stores its whole result in Redis, some of them 40MB each, and result_expires was never set. I set it, turned on ignore_result for the fire-and-forget tasks and cleared the old keys. Memory is at 41% and falling. My desk has two laptops and three empty cups on it."
+      },
+      "chats": [
+        {
+          "at": "13:10",
+          "title": "Replied to Saad, finally",
+          "messages": [
+            ["me", "Sent Saad a calm reply in the end, explained the TTL. He answered 'let's talk Thursday' which could mean anything."],
+            ["ai", "That's very mysterious of him. How are you feeling about it?"],
+            ["me", "Like I'm being called to the principal's office, except the principal uses tabs instead of spaces."],
+            ["ai", "Ha, a truly frightening principal. At least it's only a day away."]
+          ]
+        },
+        {
+          "at": "20:30",
+          "title": "Biryani explains p-values",
+          "messages": [
+            ["me", "Spent the evening teaching Hira hypothesis testing for her stats paper tomorrow. She finally got p-values when I explained them with Ammi's biryani."],
+            ["ai", "Biryani statistics, I need to hear this. How does it go?"],
+            ["me", "Null hypothesis: Ammi's biryani is the same as always. Then we find a whole elaichi in every bite. The p-value is how surprised we'd be to see that if nothing had changed. Very surprised. Something changed."],
+            ["ai", "That's genuinely brilliant. Hira is lucky to have a tutor who teaches with food."]
+          ]
+        },
+        {
+          "at": "23:15",
+          "title": "Redis memory alert tonight",
+          "messages": [
+            ["me", "Alert at 11. Redis memory at 92% in production and climbing. Celery workers throwing errors. On a call with Faizan."],
+            ["ai", "Oh no, terrible timing. Any idea what's eating the memory?"],
+            ["me", "Thousands of celery-task-meta keys. Task results that never expire."],
+            ["ai", "That sounds like a strong lead. I'm here if you want to think out loud."]
+          ]
+        },
+        {
+          "at": "23:55",
+          "title": "Found what ate Redis",
+          "messages": [
+            ["me", "Found it. The bulk report export task stores its whole result in Redis and result_expires was never set. Some results are 40MB each."],
+            ["ai", "Ugh, the classic. Is it coming down now?"],
+            ["me", "Set result_expires, turned on ignore_result for the fire-and-forget tasks and cleared the old keys. 41% and falling. Took a photo of my desk, two laptops and three empty cups."],
+            ["ai", "That desk tells the whole story. Really glad it's coming down."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -4,
+      "mood": 3,
+      "activities": ["docurag", "code review", "family", "philosophy"],
+      "prompts": {
+        "grateful": ["Redis staying flat", "Saad explaining instead of just blocking", "Hira's good paper"],
+        "better": "Sleeping before 2am"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Redis stayed flat at 38% all night. I slept at 2:40 and was up at 7:30, running on spite and paratha.\n\nThe talk with Saad was at 3 and it went well. He showed me a case from last month where a policy document was updated and the old answer would have lived in my cache for a whole day. Annoying, because he was right. We agreed to put the corpus version in the cache key, so a re-ingest just misses the old entries, and to keep the TTL as a backstop. He approved the PR with 'nice work, sorry about the why'. The variable was called data2.\n\nI'm officially giving up on Force and the Understanding and skipping to the Self-Consciousness chapter. Hira says her stats paper went well and had a hypothesis testing question. She thanked the biryani, not me."
+      },
+      "chats": [
+        {
+          "at": "09:05",
+          "title": "After the Redis night",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "You were fixing a Redis memory spike late on Wednesday night.",
+          "messages": [
+            ["ai", "Morning. Did Redis behave after you logged off?"],
+            ["me", "Flat at 38% all night. Slept at 2:40, up at 7:30, running on spite and paratha."],
+            ["ai", "Spite and paratha is a strong combination. Glad it stayed flat."],
+            ["me", "And the Saad talk is at 3. Perfect day for it."],
+            ["ai", "Of course it's today. Good luck at 3."]
+          ]
+        },
+        {
+          "at": "16:20",
+          "title": "Saad was right, mostly",
+          "messages": [
+            ["me", "Talk with Saad went well. He showed me a case from last month where a policy doc got updated, and the old answer would have lived in my cache for a whole day."],
+            ["ai", "That's a pretty convincing example. How did it feel?"],
+            ["me", "Annoying, because he was right. We agreed to put the corpus version in the cache key, so a re-ingest just misses the old entries, and keep the TTL as a backstop."],
+            ["ai", "Sounds like both your ideas made it in. That's a good way for it to land."],
+            ["me", "He approved it with 'nice work, sorry about the why'. The variable was called data2."],
+            ["ai", "Ha, data2 would get a why from anyone. Good ending."]
+          ]
+        },
+        {
+          "at": "22:30",
+          "title": "Giving up on this chapter",
+          "messages": [
+            ["me", "Officially giving up on Force and the Understanding. Skipping to the Self-Consciousness chapter. Hegel can mark me absent."],
+            ["ai", "Ha, he'll survive. Skipping a chapter isn't the same as giving up on the book."],
+            ["me", "Hira says the stats paper went well and there was a hypothesis testing question. She thanked the biryani, not me."],
+            ["ai", "The biryani did do a lot of the work. Still a lovely bit of news to end the day on."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -3,
+      "mood": 4,
+      "activities": ["gym", "work", "family", "philosophy"],
+      "prompts": {
+        "great": "The Meetings MCP demo",
+        "good": ["Paragraph 178 made sense", "Karahi with the family", "Shoulder fine on face pulls"]
+      },
+      "photos": ["food"],
+      "entry": {
+        "by": "ai",
+        "text": "I deleted Duolingo this morning. The owl won, the fourth time wasn't the charm, and I think my one language is Python.\n\nI demoed the Meetings MCP server to the product team. Someone asked the agent what we decided about offline mode in August and it found the right meeting out of 500+. Then someone tried to pull a leadership meeting they weren't in, and row-level security blocked it. I'd prepared for exactly that. The cache deploys Monday, since Saad has a strict no Friday deploys rule.\n\nLight push day, face pulls instead of overhead press. The shoulder is fine on those and grumpy on anything overhead. Abbu took us out for karahi because Hira finished her mid-terms, and she ordered for the whole table.\n\nLate at night, paragraph 178 of Hegel made sense. Self-consciousness exists only in being acknowledged. I thought of Saad."
+      },
+      "chats": [
+        {
+          "at": "11:40",
+          "title": "Checking in on Spanish",
+          "started_by": "ai",
+          "kind": "decay_check",
+          "reason": "You haven't mentioned Spanish since the streak died on Tuesday.",
+          "messages": [
+            ["ai", "Random one. Are you still doing Spanish, or did the owl win?"],
+            ["me", "The owl won. Deleted the app this morning. Vale, I guess."],
+            ["ai", "Ha, a fitting last word. Fourth time wasn't the charm."],
+            ["me", "I think I'm a one language at a time guy. And the language is Python."],
+            ["ai", "Fair enough. Python doesn't send guilt notifications, at least."]
+          ]
+        },
+        {
+          "at": "15:30",
+          "title": "Meetings MCP demo went well",
+          "messages": [
+            ["me", "Demoed the Meetings MCP server to the product team. Someone asked the agent what we decided about offline mode in August and it found the right meeting out of 500+."],
+            ["ai", "That's such a satisfying demo moment. How did the room take it?"],
+            ["me", "Really well. Then someone tried to pull a leadership meeting they weren't in and row-level security blocked it. I'd prepared for exactly that question."],
+            ["ai", "Ha, nothing beats being ready for the trick question. Strong Friday."],
+            ["me", "Cache deploys Monday. Saad has a strict no Friday deploys rule, and after Wednesday I fully support it."],
+            ["ai", "After Wednesday that rule sounds like wisdom."]
+          ]
+        },
+        {
+          "at": "21:50",
+          "title": "Push day, then karahi",
+          "messages": [
+            ["me", "Light push day. Swapped overhead press for face pulls to keep the shoulder happy. Then Abbu took us all out for karahi because Hira finished her mid-terms."],
+            ["ai", "Karahi is the correct way to celebrate. How did the shoulder handle it?"],
+            ["me", "Fine on face pulls, grumpy on anything overhead. Hira ordered for the whole table like she was paying. Sent you the karahi."],
+            ["ai", "Ha, she's earned the confidence this week. That karahi looks very serious."]
+          ]
+        },
+        {
+          "at": "23:30",
+          "title": "One Hegel paragraph clicked",
+          "messages": [
+            ["me", "Something weird happened. I read paragraph 178 in the Self-Consciousness chapter and it actually made sense. Self-consciousness exists only in being acknowledged."],
+            ["ai", "After the week Hegel's given you, that's a big moment. What made it click?"],
+            ["me", "Thinking about Saad. I didn't really care about the cache key, I cared that he saw the work. Once he did, the argument just dissolved."],
+            ["ai", "That's a lovely way for it to make sense. One paragraph is plenty for a Friday."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -2,
+      "mood": 5,
+      "activities": ["gym", "evalforge", "philosophy"],
+      "prompts": {
+        "great": "175 deadlift PR",
+        "grateful": ["Bilal's screaming", "A shoulder that warned me early", "The roof at night"]
+      },
+      "photos": ["gym"],
+      "entry": {
+        "by": "user",
+        "text": "175! New deadlift PR. Fast off the floor, slow at the knees, done. Bilal screamed so loud the treadmill uncle took an earphone out. Loaded 180 after and didn't pull it because my right shoulder felt off setting my lats. Aristotle would call that the mean between cowardice and rashness. I'm calling it that anyway.\n\nRan EvalForge on DocuRAG for the first time, 50 questions, and the judge can barely tell cached from fresh. Ended the night with Beyond Good and Evil on the roof."
+      },
+      "chats": [
+        {
+          "at": "11:50",
+          "title": "New deadlift PR today",
+          "messages": [
+            ["me", "175. New PR. Moved clean. Bilal screamed so loud the uncle on the treadmill took an earphone out. Took a photo of the loaded bar for the record."],
+            ["ai", "Yes! That's a proper jump. How did it feel off the floor?"],
+            ["me", "Fast off the floor, slow at the knees, then done. Loaded 180 after and didn't pull it. Right shoulder felt off when I set my lats."],
+            ["ai", "That can't have been an easy call to make. Are you happy with the day overall?"],
+            ["me", "Weirdly yes. Aristotle says courage is the mean between cowardice and rashness. 180 with a dodgy shoulder was rashness."],
+            ["ai", "Ha, Aristotle as your spotter. I think he'd be pleased with 175."]
+          ]
+        },
+        {
+          "at": "16:30",
+          "title": "EvalForge meets DocuRAG",
+          "messages": [
+            ["me", "Pointed EvalForge at DocuRAG for the first time. 50 question smoke test, cached answers against fresh pipeline answers."],
+            ["ai", "Your weekend project checking your work project, I love that. What's it saying?"],
+            ["me", "The judge can barely tell them apart. Full 200 tomorrow, if I'm disciplined, which I won't be."],
+            ["ai", "Ha, honest of you. Sounds like a good sign for Monday."]
+          ]
+        },
+        {
+          "at": "21:40",
+          "title": "Nietzsche on the roof",
+          "messages": [
+            ["me", "Reading Beyond Good and Evil on the roof. Got to the abyss line in 146. A bit dramatic for a Saturday but I respect it."],
+            ["ai", "Very dramatic for a rooftop. Is this for Daniyal tomorrow?"],
+            ["me", "Partly. Tomorrow is Aristotle though, Book II. I'm telling them about the 180 I didn't pull and calling it practical wisdom."],
+            ["ai", "That's a perfect story for Book II. Daniyal will have opinions."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -1,
+      "mood": 3,
+      "activities": ["philosophy", "reading circle", "evalforge", "late night", "rest"],
+      "prompts": {
+        "grateful": ["A real rest day", "Daniyal admitting Kant isn't entirely stupid", "Mariam backing me up"],
+        "better": "Not starting a 200 question run at 11pm"
+      },
+      "photos": ["coffee"],
+      "entry": {
+        "by": "ai",
+        "text": "Rest day. The shoulder is stiff but no worse, and my hamstrings are filing a formal complaint after yesterday's 175.\n\nReading circle was so good tonight. We did Book II of the Ethics, and I told the story of the 180 I didn't pull as practical wisdom. Daniyal said Nietzsche would call it a lack of nerve, of course. Mariam sided with me and Taimoor sided with whoever had the biscuits. Then Daniyal admitted the categorical imperative is not entirely stupid, which I'm framing after last Sunday. The cafe's cardamom coffee looked better than it tasted.\n\nI couldn't resist kicking off the full 200 question EvalForge run on DocuRAG. So far cached answers score 4.3 on faithfulness and fresh ones 4.4, the same quality in a fraction of the time. I'm screenshotting it for Saad. I said I'd sleep early this week. It's 11:40."
+      },
+      "chats": [
+        {
+          "at": "11:15",
+          "title": "Shoulder after the PR",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "You said your right shoulder felt off before the 180 attempt on Saturday.",
+          "messages": [
+            ["ai", "Morning. How's the shoulder after yesterday?"],
+            ["me", "Stiff but no worse. My hamstrings, on the other hand, are filing a formal complaint."],
+            ["ai", "Ha, the complaints department is busy this week. Good that the shoulder's no worse."],
+            ["me", "Full rest day. Protein, sleep, all of it."],
+            ["ai", "That sounds like a lovely Sunday."]
+          ]
+        },
+        {
+          "at": "21:00",
+          "title": "Reading circle, round two",
+          "messages": [
+            ["me", "Reading circle was so good tonight. Book II of the Ethics. I told the 180 story as practical wisdom and Daniyal said Nietzsche would call it a lack of nerve."],
+            ["ai", "Of course he did. How did the rest of the table take it?"],
+            ["me", "Mariam sided with me. Taimoor sided with whoever had the biscuits. Then Daniyal admitted the categorical imperative is 'not entirely stupid'. I'm framing that."],
+            ["ai", "Ha, from Daniyal that's practically a standing ovation. What a turnaround from last Sunday."],
+            ["me", "The cafe did a cardamom coffee too. Took a photo because it looked better than it tasted."],
+            ["ai", "A coffee that peaked in the photo. Sounds like a really good evening."]
+          ]
+        },
+        {
+          "at": "23:40",
+          "title": "Full EvalForge run, again late",
+          "messages": [
+            ["me", "Couldn't resist. Kicked off the full 200 question EvalForge run on DocuRAG. It's at 140 and I have work in nine hours."],
+            ["ai", "Ha, of course you did. How are the numbers looking?"],
+            ["me", "Cached 4.3, fresh 4.4 on faithfulness. Same quality, a fraction of the time. Screenshotting it for Saad."],
+            ["ai", "That's a great thing to walk in with tomorrow."],
+            ["me", "I said I'd sleep early this week. It is 11:40. Hmm."],
+            ["ai", "Technically the week starts tomorrow. Sleep well once it's done."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": 0,
+      "mood": 4,
+      "activities": ["docurag", "gym", "family", "evalforge"],
+      "prompts": {
+        "great": "p95 down to 3.1 seconds",
+        "good": ["Saad giving me the credit", "Squats felt good", "The training team message"],
+        "better": "Sleep before midnight tonight"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Slept at 1:20 after the EvalForge run finished, 198 out of 200 with two timeouts. When the alarm went at 7 I considered becoming a goat herder.\n\nThe cache went out at 11. Saad had reacted to my screenshot with a thumbs up, which from him is basically a hug. Seven hours later the p95 had gone from 9.4 seconds to 3.1, with a 34% hit rate. The training team guy who said forever posted 'what did you do, it's fast now' in the channel, and Saad replied 'corpus version in the key, ask Hammad'. He gave me the credit in front of everyone.\n\nLight leg day with the safety bar, so the shoulder stayed out of it. Squats felt good and I'm tired in a good way. Hira is waiting on her stats result and refreshing the portal like it's cricket scores."
+      },
+      "chats": [
+        {
+          "at": "08:30",
+          "title": "Running on five hours",
+          "messages": [
+            ["me", "Slept at 1:20. The run finished, 198 out of 200, two timeouts. Alarm went at 7 and I considered quitting to become a goat herder."],
+            ["ai", "Goat herders do get good sleep. Is the cache going out today?"],
+            ["me", "At 11. Saad reacted to the screenshot with a thumbs up, which from Saad is basically a hug."],
+            ["ai", "Ha, a Saad hug. Good luck at 11."]
+          ]
+        },
+        {
+          "at": "18:10",
+          "title": "The cache is live",
+          "messages": [
+            ["me", "Cache has been live for seven hours. p95 went from 9.4 seconds to 3.1. Hit rate 34%."],
+            ["ai", "That's a massive drop. How does it feel?"],
+            ["me", "Honestly great. The training team guy who said 'forever' posted 'what did you do, it's fast now' in the channel."],
+            ["ai", "Ha, from forever to fast in under two weeks. That's a sweet message to get."],
+            ["me", "Saad replied 'corpus version in the key, ask Hammad'. Gave me the credit in front of everyone."],
+            ["ai", "Acknowledged, just like your Hegel paragraph. Lovely start to the week."]
+          ]
+        },
+        {
+          "at": "21:45",
+          "title": "Light leg day",
+          "messages": [
+            ["me", "Light leg day. Kept the safety bar so the shoulder stayed out of it. Squats felt good, and I'm tired in a good way."],
+            ["ai", "Tired in a good way is the best kind. Did the shoulder stay quiet?"],
+            ["me", "Completely. Hira's waiting on her stats result and refreshing the portal like it's cricket scores."],
+            ["ai", "Ha, last over energy. Fingers crossed for her."]
+          ]
+        }
+      ]
+    }
+  ],
+  "notifications": [
+    {
+      "offset": -6,
+      "at": "21:00",
+      "kind": "follow_up",
+      "question": "Did Hira's accounting paper go better than her face suggested?",
+      "reason": "You mentioned Hira's first mid-term paper on Monday.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -4,
+      "at": "20:00",
+      "kind": "decay_check",
+      "interest": "evalforge",
+      "question": "Has EvalForge had any time this week, or is it waiting for the weekend?",
+      "reason": "You haven't mentioned EvalForge since last Saturday.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -1,
+      "at": "18:30",
+      "kind": "decay_check",
+      "interest": "hegel",
+      "question": "Have you opened the Phenomenology again since paragraph 178 clicked?",
+      "reason": "You haven't mentioned Hegel since Friday night.",
+      "status": "pending"
+    },
+    {
+      "offset": 0,
+      "at": "22:30",
+      "kind": "follow_up",
+      "question": "Did Hira's stats result come through?",
+      "reason": "You said Hira was refreshing the portal for her stats result this evening.",
+      "status": "pending"
+    }
+  ],
+  "reflections": [
+    {
+      "weeks_ago": 1,
+      "content": {
+        "summary": "A bruising middle and a strong finish. You built the semantic cache on Monday, took Saad's 14 review comments hard on Tuesday and lost Wednesday night to Redis. Then the review turned into a good conversation, one Hegel paragraph finally made sense, and you pulled a 175 deadlift on Saturday.",
+        "themes": [
+          "Making DocuRAG faster",
+          "Late nights and short sleep",
+          "Disagreeing well with Saad",
+          "Kant, Nietzsche and the reading circle",
+          "Hira's mid-terms"
+        ],
+        "mood": "Your lowest days were Tuesday and Wednesday, both late nights. Your best days were gym days, ending with a great Saturday.",
+        "wins": [
+          "Your deadlift PR went from 170 to 175",
+          "You fixed the Redis spike the same night it started",
+          "Saad approved the cache with the corpus version in the key",
+          "Hira's stats paper went well after your biryani lesson"
+        ],
+        "carry_forward": [
+          "Keep the shoulder away from overhead work until it settles",
+          "Get to bed before midnight on work nights, like you said you would",
+          "Try the 180 when the shoulder feels right"
+        ]
+      }
+    }
+  ]
+}

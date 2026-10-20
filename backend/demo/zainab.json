@@ -1,0 +1,757 @@
+{
+  "person": {
+    "name": "Zainab",
+    "full_name": "Zainab Hussain",
+    "email": "zainab@lifelog.dev",
+    "timezone": "Asia/Karachi"
+  },
+  "interests": [
+    {
+      "name": "urdu calligraphy",
+      "first": -9,
+      "last": -1,
+      "facts": {
+        "script": "nastaliq",
+        "class": "Sunday mornings with Ustad Rafiq, almost a year now",
+        "first couplet": "a Ghalib couplet, finished and praised: 'ab haath mein jaan aa gayi hai'",
+        "weak spot": "her noon, which Ustad Rafiq called lazy, like a hammock",
+        "practice": "ten minutes a day, his rule",
+        "family link": "Ammi says her Nana wrote like that on wedding cards"
+      }
+    },
+    {
+      "name": "cooking",
+      "first": -11,
+      "last": -1,
+      "facts": {
+        "recipes": "her mother's, in a notebook Ammi wrote for her when she got married",
+        "signature": "Ammi's masoor daal with a garlic tarka",
+        "learning": "Ammi's chicken karahi, measured by andaza",
+        "ammi's visit": "Ammi is visiting from Multan and has taken over the kitchen"
+      }
+    },
+    {
+      "name": "ibrahim",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "age": "3",
+        "playgroup": "started on Monday, in Miss Saima's class",
+        "first week": "tears at the gate at first, waving by Wednesday",
+        "best friend": "Musa, who has a dinosaur lunchbox",
+        "bag": "a green dinosaur bag with spikes, chosen by him"
+      }
+    },
+    {
+      "name": "fcps exam",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "exam": "FCPS part 2, in February",
+        "first plan": "three hours a day, colour-coded, Kamran called it the metro map",
+        "new plan": "one realistic hour a day, now called the bus route",
+        "study help": "Hira quizzed her on toxicology"
+      }
+    },
+    {
+      "name": "reading",
+      "first": -10,
+      "last": -4,
+      "facts": {
+        "when": "on night shift breaks, around 3am",
+        "book": "Ice Candy Man by Bapsi Sidhwa, her fourth read",
+        "finished": "at 4am on her last night shift"
+      }
+    },
+    {
+      "name": "swimming",
+      "first": -8,
+      "last": -1,
+      "status": "dropped",
+      "facts": {
+        "used to": "laps every morning at the university pool with Hira in med school",
+        "stopped": "about two years ago, the rota ate it",
+        "now": "misses who she was more than the swimming itself"
+      }
+    }
+  ],
+  "days": [
+    {
+      "offset": -11,
+      "mood": 3,
+      "activities": ["study", "cooking", "family", "night shift"],
+      "prompts": {
+        "grateful": ["A day off before nights", "Kamran's sense of humour", "Ammi's recipe notebook"],
+        "great": "One hour of toxicology done"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Day off before nights, so I made an FCPS study plan this morning. Three hours a day, colour-coded, and four highlighters died for it. The exam is in February. Kamran said it looks like the Lahore metro map, which he meant as a warning. I did the first hour anyway, toxicology, and I'm feeling smug.\n\nIn the afternoon I took Ibrahim to buy his playgroup bag. He walked past every sensible one and picked a green dinosaur with spikes, and he's been wearing it around the house empty, even to the toilet. He starts on Monday. The bag is ready. I'm not.\n\nBefore leaving I made Ammi's masoor daal with the garlic tarka, from the first page of the notebook she wrote for me when I got married. Ibrahim kissed me on the nose and told me to fix the people."
+      },
+      "chats": [
+        {
+          "at": "10:40",
+          "title": "A very colourful study plan",
+          "messages": [
+            ["me", "Made an FCPS study plan this morning. Three hours a day, colour-coded, four highlighters died for it."],
+            ["ai", "Four highlighters is a real sacrifice. How long until the exam?"],
+            ["me", "February. Part 2. Kamran looked at it and said it looks like the Lahore metro map."],
+            ["ai", "Ha, that's quite something coming from an architect."],
+            ["me", "He meant it as a warning. But I did the first hour already, toxicology, so I'm feeling smug."],
+            ["ai", "Smug is allowed on day one. Enjoy it."]
+          ]
+        },
+        {
+          "at": "15:30",
+          "title": "Dinosaur bag acquired",
+          "messages": [
+            ["me", "Took Ibrahim to buy his playgroup bag. He walked past every sensible bag and went straight for a green dinosaur one with spikes on it."],
+            ["ai", "A man who knows what he wants. When does he start?"],
+            ["me", "Monday. He keeps wearing the bag around the house with nothing in it. He wore it to the toilet."],
+            ["ai", "That's commitment. The bag is clearly ready even if nobody else is."],
+            ["me", "I'm not ready. He's three. He still calls spaghetti sketti."],
+            ["ai", "That's a lot to hand over to a building full of strangers. Of course you're not ready yet."]
+          ]
+        },
+        {
+          "at": "19:25",
+          "title": "Off to nights",
+          "messages": [
+            ["me", "Made Ammi's masoor daal so the boys have food while I'm on nights. Garlic tarka and everything."],
+            ["ai", "Lucky boys. Did she teach you that one herself?"],
+            ["me", "First page of the notebook she wrote for me when I got married. Half of it says andaza instead of measurements."],
+            ["ai", "Andaza is a measurement if you grew up with it."],
+            ["me", "Ibrahim kissed me on the nose and told me to fix the people. Right, off I go."],
+            ["ai", "That's the best send-off there is. Hope it's a kind night."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -10,
+      "mood": 1,
+      "activities": ["night shift", "work", "reading"],
+      "prompts": {
+        "kind": "Kamran made chai and didn't ask me anything",
+        "better": "Sleeping without seeing his face"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Came off nights this morning and sat in the car park for a while because I couldn't make myself drive. A little one came in around 2, very sick, and we worked on him for a long time. He made it up to PICU, but only just. His mother kept saying sorry to us, and she hadn't done anything. He was about Ibrahim's size, and I kept thinking that while my hands were busy.\n\nI slept about four hours in pieces, waking up sure I'd missed something. Ibrahim gave me his toy ambulance for the sick children, then took it back because he needed it. Kamran made chai and didn't ask me anything, which was exactly right.\n\nBack in tonight. I've packed Ice Candy Man for my break, because Lenny is the only person I want to talk to at 3am."
+      },
+      "chats": [
+        {
+          "at": "08:20",
+          "title": "A night I can't shake",
+          "messages": [
+            ["me", "Just finished. Sitting in the car park and I can't make myself drive yet."],
+            ["ai", "Stay sitting as long as you need. Was it a bad one?"],
+            ["me", "A little one came in around 2. Very sick. We worked on him for a long time and he made it up to PICU, but only just."],
+            ["ai", "That's a heavy thing to carry out to the car. I'm glad he made it up there."],
+            ["me", "His mother kept saying sorry to us. Sorry for what. She hadn't done anything."],
+            ["ai", "That's going to stay with you for a while. She was holding on to anything she could."],
+            ["me", "He was about Ibrahim's size. That's the bit. I kept thinking it while my hands were busy."],
+            ["ai", "Of course you did. Drive safe when you're ready."]
+          ]
+        },
+        {
+          "at": "19:05",
+          "title": "Back in tonight",
+          "messages": [
+            ["me", "Slept about four hours in pieces. Kept waking up thinking I'd missed something."],
+            ["ai", "That sounds exhausting. Your brain was still on shift."],
+            ["me", "Ibrahim came in when I woke up and gave me his toy ambulance. For the sick children, he said. Then he took it back because he needed it."],
+            ["ai", "A generous loan, briefly. That's a very three year old kind of love."],
+            ["me", "Kamran made chai and didn't ask me anything, which was perfect. Packed Ice Candy Man for my break. Lenny is the only person I want to talk to at 3am."],
+            ["ai", "Good company for a night shift. Hope tonight is gentler on you."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -9,
+      "mood": 2,
+      "activities": ["night shift", "work", "reading"],
+      "prompts": {
+        "good": ["The second night was nothing like the first", "Cold daal", "Ibrahim's check-up"],
+        "better": "Saying no to Faisal"
+      },
+      "photos": ["books"],
+      "entry": {
+        "by": "ai",
+        "text": "On my break at 3am I was in the doctors' room with a kettle that sounds like it's in pain, rereading Ice Candy Man. Past halfway now, and it still gets me when Lahore starts burning. Then I said the night was quiet, out loud, like an idiot.\n\nThe second night was nothing like Thursday's, thank God. At handover Faisal asked me to swap my Wednesday day for his night, for his cousin's mehndi, and I said yes. That's the third time this month. I'm annoyed with him and more annoyed with myself.\n\nSlept till 3 and ate cold daal standing at the fridge. Ibrahim gave me a check-up with his ambulance and diagnosed a tummy problem and a sad. He's not wrong, but I feel a bit better. Calligraphy class tomorrow, and Ustad Rafiq says I'm ready to try a full Ghalib couplet."
+      },
+      "chats": [
+        {
+          "at": "03:40",
+          "title": "Lenny at 3am",
+          "messages": [
+            ["me", "On break. The doctors' room kettle is making a noise like it's in pain. Lenny is being Lenny."],
+            ["ai", "A dying kettle and Ice Candy Man, that's a proper night shift break. How far in are you?"],
+            ["me", "Past halfway. I've read it three times and it still gets me when Lahore starts burning."],
+            ["ai", "Some books hit differently when you live in the city they're about."],
+            ["me", "It's quiet so far. I just said quiet. I'm an idiot."],
+            ["ai", "Oh no. You've done it now. Fingers crossed the department didn't hear."]
+          ]
+        },
+        {
+          "at": "08:35",
+          "title": "Faisal wants Wednesday again",
+          "messages": [
+            ["me", "Second night done. Nothing like Thursday's, thank God."],
+            ["ai", "Thank God is right. Are you heading home?"],
+            ["me", "In a minute. Faisal caught me at handover and asked if I'd swap my Wednesday day for his night. His cousin's mehndi."],
+            ["ai", "Ah. What did you say?"],
+            ["me", "Yes. Obviously. That's the third time this month. Last time it was a dentist appointment that apparently needed a whole night."],
+            ["ai", "Three in a month is a lot to keep saying yes to."],
+            ["me", "I know. I'm annoyed with him and more annoyed with myself. Going home to sleep before I agree to anything else."],
+            ["ai", "Sounds wise. Sleep well."]
+          ]
+        },
+        {
+          "at": "21:15",
+          "title": "Post-nights jet lag",
+          "messages": [
+            ["me", "Slept till 3. Ate cold daal standing at the fridge at 4pm like a raccoon."],
+            ["ai", "Cold daal at the fridge is a post-nights tradition. Did it hold up?"],
+            ["me", "Better cold honestly. Ibrahim gave me a full check-up with the ambulance. Apparently I have a tummy problem and a sad."],
+            ["ai", "That's a sharp diagnosis. He might be onto something with the sad."],
+            ["me", "He's not wrong. Feeling a bit better though. Calligraphy class tomorrow and I haven't missed one in two months."],
+            ["ai", "That's a good thing to wake up for. What are you working on at the moment?"],
+            ["me", "Ustad Rafiq said I'm ready to try a full couplet. Ghalib. I'm scared of it."],
+            ["ai", "Being scared of Ghalib seems fair. Tomorrow, then."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -8,
+      "mood": 4,
+      "activities": ["calligraphy", "family", "park", "study"],
+      "prompts": {
+        "grateful": ["Sunday morning class", "Sun in the park", "Forty minutes is better than none"],
+        "great": "Ibrahim chasing pigeons"
+      },
+      "photos": ["park"],
+      "entry": {
+        "by": "user",
+        "text": "Class this morning. I started the Ghalib couplet and Ustad Rafiq looked at my noon for a long time and called it lazy, like a hammock. He's right, it sags in the middle. He did one next to mine in about four seconds and it looked like it was breathing. He wants the whole couplet by next Sunday, ten minutes a day.\n\nPark in the afternoon. Ibrahim chased pigeons for forty minutes and never got near one. Kamran asked if I'd ever go back to swimming and I laughed so hard a pigeon left. Hira and I used to do laps every morning in med school. Two years now since I've been in a pool.\n\nUniform laid out, dinosaur bag packed with a paratha and a juice box. He asked if I'm staying with him. I'm more nervous than he is. Also only 40 minutes of study all weekend."
+      },
+      "chats": [
+        {
+          "at": "12:10",
+          "title": "Hammock letters, apparently",
+          "messages": [
+            ["me", "Class done. Started the Ghalib couplet. Ustad Rafiq looked at my noon for a long time and said it was lazy, like a hammock."],
+            ["ai", "Brutal and very specific. Was he right?"],
+            ["me", "Completely. It sags in the middle. He did one next to mine in about four seconds and it looked like it was breathing."],
+            ["ai", "That's the annoying magic of a good teacher. How long have you been going to him?"],
+            ["me", "Almost a year. Sunday mornings are the only time nobody needs anything from me. Just ink and an old man humming."],
+            ["ai", "That sounds like exactly the right kind of quiet."],
+            ["me", "He wants the whole couplet finished by next Sunday. Ten minutes a day, he said, not two hours on Saturday night."],
+            ["ai", "Ten minutes sounds doable, even on your rota."]
+          ]
+        },
+        {
+          "at": "17:20",
+          "title": "Park with my boys",
+          "messages": [
+            ["me", "Took Ibrahim to the park. He chased pigeons for forty minutes and never got close to one."],
+            ["ai", "Forty minutes of pure hope. That's stamina."],
+            ["me", "Kamran asked if I'd ever go back to swimming. I laughed so hard a pigeon left."],
+            ["ai", "Ha, poor pigeon. Did you used to swim a lot?"],
+            ["me", "Every morning in med school. Hira and I did laps at the university pool before lectures. I haven't been in a pool in about two years."],
+            ["ai", "That's a long time out of the water."],
+            ["me", "The rota ate it. Today was lovely though. Sun, pigeons, a man and a small man."],
+            ["ai", "That sounds like a very good Sunday."]
+          ]
+        },
+        {
+          "at": "22:05",
+          "title": "Playgroup tomorrow, eek",
+          "messages": [
+            ["me", "Uniform laid out. Dinosaur bag packed with a paratha and a juice box. He asked if I'm staying with him at playgroup."],
+            ["ai", "Oh, that question. What did you tell him?"],
+            ["me", "That I'll drop him and come back. He said okay and then asked again three times."],
+            ["ai", "He's checking the story holds. Sounds like you're both a bit nervous."],
+            ["me", "I'm more nervous than him. Also the study plan is already off the metro map. 40 minutes this whole weekend instead of six hours."],
+            ["ai", "Forty minutes after two nights still counts. Hope tomorrow's gate is kind to you both."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -7,
+      "mood": 2,
+      "activities": ["playgroup", "work", "family"],
+      "prompts": {
+        "good": ["Miss Saima's patience", "He ate his whole paratha", "Kamran did pickup"],
+        "better": "Getting to do pickup myself"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Ibrahim's first day at playgroup. He was fine until the gate, then grabbed my dupatta with both hands and screamed like I was selling him. Miss Saima peeled his fingers off one by one, very kind and very practised. I cried in the car for ten minutes. Every mum in that car park was doing the same and pretending to look at her phone.\n\nKamran picked him up at 12. He cried for twenty minutes, then played in the sand and ate his whole paratha. I'm relieved, and a bit sad I missed pickup, because Kamran got the moment where he runs into your arms.\n\nThe evening shift was chest pains back to back. No study, obviously. I'm tired in my bones."
+      },
+      "chats": [
+        {
+          "at": "09:05",
+          "title": "Ibrahim's first playgroup morning",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "On Sunday night she was nervous about Ibrahim's first day at playgroup.",
+          "messages": [
+            ["ai", "Big gate day today. How did Ibrahim do?"],
+            ["me", "Badly. He was fine until the gate and then he grabbed my dupatta with both hands and screamed like I was selling him."],
+            ["ai", "Oh no. That's a hard way to start a Monday."],
+            ["me", "Miss Saima had to peel his fingers off one by one. Very kind, very practised. I cried in the car for ten minutes."],
+            ["ai", "Of course you did. Ten minutes sounds about right for that."],
+            ["me", "Every mum in that car park was doing the same thing. We all pretended we were looking at our phones."],
+            ["ai", "A whole car park of brave faces. I'm sorry this morning was so hard."]
+          ]
+        },
+        {
+          "at": "22:40",
+          "title": "Evening shift, finally home",
+          "messages": [
+            ["me", "Home from the evening shift. Kamran picked him up at 12. He cried for twenty minutes and then played in the sand and ate his whole paratha."],
+            ["ai", "That's a pretty decent first day, all things considered."],
+            ["me", "I know. I'm relieved. I'm also a bit sad I missed pickup. Kamran got the run-into-your-arms moment."],
+            ["ai", "That's allowed to sting, even on a good day."],
+            ["me", "Shift was chest pains back to back. No study, obviously. I'm tired in my bones."],
+            ["ai", "Bone tired is its own category. Hope you're asleep the second your head hits the pillow."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -6,
+      "mood": 3,
+      "activities": ["work", "playgroup"],
+      "prompts": {
+        "good": ["He's off the ventilator", "Five minutes, not twenty", "Coffee"],
+        "grateful": ["My friend in PICU", "Kamran doing the gate", "Good crying"]
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Day shift, so I left before Ibrahim woke up and Kamran did the gate. It felt awful. I did the maths in the shower and I've slept about 22 hours since Thursday, which isn't enough for a person, let alone a registrar.\n\nI asked my friend in PICU about the little boy from Thursday night. He's off the ventilator, still there, but breathing on his own. I went into the staff toilet and cried, the good kind where you have to fix your face after. I still hear him when Ibrahim coughs at night.\n\nKamran says only five minutes of tears at the gate today, down from twenty. Miss Saima said Ibrahim shared his juice with another boy, which he never does with me. Dinner at 10, and no study again."
+      },
+      "chats": [
+        {
+          "at": "06:50",
+          "title": "Leaving before he wakes",
+          "messages": [
+            ["me", "Kamran's doing the gate today. I leave before Ibrahim wakes up on day shifts and today it feels awful."],
+            ["ai", "It's a rough week to be leaving early. How much sleep did you get?"],
+            ["me", "Five hours. I did the maths in the shower and I've slept about 22 hours since Thursday. That's not enough for a person, let alone a registrar."],
+            ["ai", "That's a lot to be carrying into a twelve hour day."],
+            ["me", "Twelve if I'm lucky. Right. Coffee, car, chaos."],
+            ["ai", "Coffee first. Hope the day is kinder than the maths."]
+          ]
+        },
+        {
+          "at": "20:55",
+          "title": "The little boy from Thursday",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "She was still shaken on Friday morning by a very sick child she treated on her Thursday night shift.",
+          "messages": [
+            ["ai", "The little boy from Thursday night has been on my mind. Did you ever hear how he got on?"],
+            ["me", "I asked my friend in PICU today. He's off the ventilator. Still there, but breathing on his own."],
+            ["ai", "Oh, that's such good news. How did it feel to hear it?"],
+            ["me", "I went into the staff toilet and cried. Good crying. The kind where you have to fix your face after."],
+            ["ai", "That's the best kind of crying there is."],
+            ["me", "I still hear him when Ibrahim coughs at night. Probably always will a bit."],
+            ["ai", "Some nights stay. I'm really glad this one got a better ending than you feared."]
+          ]
+        },
+        {
+          "at": "22:15",
+          "title": "Five minutes of tears",
+          "messages": [
+            ["me", "Kamran says only five minutes of tears at the gate today. FIVE. Down from twenty."],
+            ["ai", "That's a huge drop in one day."],
+            ["me", "Miss Saima told him Ibrahim shared his juice with another boy. He doesn't share juice with me."],
+            ["ai", "Ha, so he's charming strangers already. That's a good sign though."],
+            ["me", "Ate dinner at 10. No study again. The metro map is just a map now."],
+            ["ai", "Some weeks the map is just decoration. Sleep well, you've earned it."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -5,
+      "mood": 2,
+      "activities": ["night shift", "work", "playgroup", "reading"],
+      "prompts": {
+        "good": ["The waving video", "A proper nap", "Kamran's vending machine line"],
+        "better": "Not working someone else's night"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Woke from a nap before Faisal's night and counted on my calendar. It's the fourth swap in six weeks, not the third. Kamran said I'm not a vending machine, and he's been saying it for a month. It does feel like one, press the button and get a Zainab. I asked how to say no without sounding like a witch, and short and plain is the answer: sorry, I can't this time. I don't owe him the reason.\n\nKamran sent a video of Ibrahim walking into playgroup holding Miss Saima's hand. No tears, and he waved. I've watched it eleven times. I'm happy and I also feel slightly dumped.\n\nHeading in now with two parathas, Ice Candy Man and a bad attitude. If anyone says quiet tonight, I'm leaving."
+      },
+      "chats": [
+        {
+          "at": "13:20",
+          "title": "Nap before Faisal's night",
+          "messages": [
+            ["me", "Woke up from a nap before Faisal's night. Counted on my calendar. It's the fourth swap in six weeks, not the third."],
+            ["ai", "Fourth. That's even more than it felt like on Saturday."],
+            ["me", "Kamran said you're not a vending machine, you know. He's been saying it for a month."],
+            ["ai", "Kamran has a way with a line. Does it feel like that?"],
+            ["me", "Yes. Press the button, get a Zainab. How do I say no without sounding like a witch? Genuinely asking."],
+            ["ai", "Since you're asking, short and plain usually lands best, something like sorry, I can't this time. You don't owe him the reason."],
+            ["me", "Short and plain. I can do short and plain. Probably."],
+            ["ai", "You can. You do it all night at work."]
+          ]
+        },
+        {
+          "at": "16:45",
+          "title": "No tears at the gate",
+          "messages": [
+            ["me", "Kamran sent a video. Ibrahim walked in holding Miss Saima's hand. No tears. He WAVED."],
+            ["ai", "He waved! That's a whole different boy from Monday."],
+            ["me", "I've watched it eleven times. I'm happy and I also feel slightly dumped."],
+            ["ai", "Both of those make complete sense. Eleven is a respectable number of times."]
+          ]
+        },
+        {
+          "at": "19:35",
+          "title": "Here we go again",
+          "messages": [
+            ["me", "Heading in. Two parathas, Ice Candy Man, and a bad attitude."],
+            ["ai", "Well stocked. Hope the parathas outlast the attitude."],
+            ["me", "If anyone says quiet tonight I'm leaving."],
+            ["ai", "Fair enough. Hope it's a decent one."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -4,
+      "mood": 4,
+      "activities": ["work", "playgroup", "reading"],
+      "prompts": {
+        "great": "A good catch on an ECG",
+        "good": ["Dr Naveed said good catch", "Musa", "Finished Ice Candy Man"],
+        "kind": "Faisal said ok no worries"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "A genuinely good night, for once. A man in his fifties was sent down as acidity, and his ECG looked almost normal, but something about it bugged me. I got extra leads done and it was a heart attack hiding round the back. Cardiology had him in the cath lab within the hour, and Dr Naveed said good catch in front of all the house officers. I also finished Ice Candy Man at 4am.\n\nI woke up to Ibrahim telling me about Musa, who has a dinosaur lunchbox and thinks T-rex is the best. He wants Musa to come to our house after knowing him three days, so now I have to find Musa's mama.\n\nFaisal texted asking me to swap Saturday. I deleted my reply four times, then sent: sorry, I can't this time, I need that day with my family. He said ok no worries. Slightly sick, very proud."
+      },
+      "chats": [
+        {
+          "at": "08:15",
+          "title": "A good catch on nights",
+          "messages": [
+            ["me", "Okay. Good night. Like genuinely good, for once."],
+            ["ai", "Ooh, tell me."],
+            ["me", "Man in his fifties sent down as acidity. ECG looked almost normal, but something about it bugged me. Got extra leads done and it was a heart attack hiding round the back."],
+            ["ai", "That's sneaky. So glad something bugged you."],
+            ["me", "Cardiology had him in the cath lab within the hour. Dr Naveed said good catch in front of all the house officers."],
+            ["ai", "In front of everyone, too. That's a lovely thing to walk out of a night with."],
+            ["me", "Also finished Ice Candy Man at 4am. Ended the night with Lenny and a win."],
+            ["ai", "That's a proper night. You've earned the best sleep of the week."]
+          ]
+        },
+        {
+          "at": "16:40",
+          "title": "Musa has entered the chat",
+          "messages": [
+            ["me", "Woke up to Ibrahim telling me about Musa. Musa has a dinosaur lunchbox. Musa says T-rex is the best one. Musa is his friend."],
+            ["ai", "Musa sounds like a very important man. A dinosaur lunchbox is a strong opening."],
+            ["me", "He asked if Musa can come to our house. He's known him three days."],
+            ["ai", "Three days is a long time when you're three. What did you say?"],
+            ["me", "That we'll ask Musa's mama. Now I have to find Musa's mama. This is how it starts, isn't it. Playdates."],
+            ["ai", "It is. Welcome to the playdate years."]
+          ]
+        },
+        {
+          "at": "22:20",
+          "title": "I said no to Faisal",
+          "messages": [
+            ["me", "Faisal texted asking me to swap Saturday. I typed and deleted my reply four times."],
+            ["ai", "Oh. What did you end up sending?"],
+            ["me", "Sorry, I can't this time, I need that day with my family. Short and plain. Then I put my phone in a drawer."],
+            ["ai", "That's exactly how it's done."],
+            ["me", "He replied ok no worries with a thumbs up. That's it. I've been dreading this for a month and it took him four seconds."],
+            ["ai", "Funny how that works. I'm proud of you for sending it."],
+            ["me", "I feel slightly sick and very proud. Big day."],
+            ["ai", "Both at once is about right. It really was a big day."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -3,
+      "mood": 4,
+      "activities": ["playgroup", "family", "cooking", "calligraphy"],
+      "prompts": {
+        "grateful": ["Ammi being here", "Musa", "Nana's wedding cards"],
+        "great": "Ibrahim ran in without looking back",
+        "good": ["Aloo gosht", "Sohan halwa", "Less hammocky noons"]
+      },
+      "photos": ["food"],
+      "entry": {
+        "by": "ai",
+        "text": "I did drop-off myself today and Ibrahim ran in shouting Musa's name without looking back once. I stood there waving at nobody like a lemon. I saw Musa from a distance: small, serious, enormous lunchbox. I approve.\n\nAmmi arrived from Multan this afternoon. Within an hour she'd reorganised my spice drawer and told me my haldi is tired. She brought eight jars of achar and a tin of sohan halwa, and she's staying a week and a bit. She's taken over the kitchen completely and I'm a visitor in my own house.\n\nShe made aloo gosht and Ibrahim had two helpings and called her Nano the chef. Then she saw my calligraphy and told me Nana used to write like that on wedding cards. I never knew. Ten minutes of noon practice turned into an hour of her stories."
+      },
+      "chats": [
+        {
+          "at": "09:40",
+          "title": "He didn't look back",
+          "messages": [
+            ["me", "Did drop-off myself today. He ran in shouting MUSA and didn't look back once."],
+            ["ai", "From the dupatta on Monday to not looking back by Friday. That's quite a week for him."],
+            ["me", "I stood there like a lemon waving at nobody. Miss Saima gave me a pity smile."],
+            ["ai", "The lemon wave is a rite of passage. Did you meet Musa?"],
+            ["me", "From a distance. Small, serious, enormous lunchbox. I approve."],
+            ["ai", "Ibrahim has chosen well, then."]
+          ]
+        },
+        {
+          "at": "16:10",
+          "title": "Ammi has arrived",
+          "messages": [
+            ["me", "Ammi's here from Multan. She's been in the house for one hour and she's already reorganised my spice drawer and told me my haldi is tired."],
+            ["ai", "Tired haldi, ouch. How long is she staying?"],
+            ["me", "A week and a bit. She brought eight jars of achar and a tin of sohan halwa. Kamran looked at the halwa like he'd seen God."],
+            ["ai", "Multan comes prepared. Kamran is going to have a very good week."],
+            ["me", "She's taken over the kitchen completely. I'm not allowed in. I'm a visitor in my own house."],
+            ["ai", "Honestly that sounds like a holiday dressed up as an insult."]
+          ]
+        },
+        {
+          "at": "22:30",
+          "title": "Ammi and my calligraphy",
+          "messages": [
+            ["me", "Ammi made aloo gosht and Ibrahim ate two helpings and called her Nano the chef. Then she saw my calligraphy practice on the desk."],
+            ["ai", "Nano the chef is a great title. What did she think of it?"],
+            ["me", "She said my Nana used to write like that on wedding cards. I never knew that. Ten minutes of noon practice turned into an hour of her stories."],
+            ["ai", "What a thing to find out about him. That sounds like a good hour."],
+            ["me", "The noons are getting less hammocky. Sunday is coming."],
+            ["ai", "Less hammocky is real progress. Ustad Rafiq won't know what hit him."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -2,
+      "mood": 5,
+      "activities": ["cooking", "friends", "calligraphy", "study"],
+      "prompts": {
+        "grateful": ["Hira coming down for the day", "Ammi's karahi lesson", "Proper coffee"],
+        "great": "An hour of toxicology with Hira",
+        "kind": "Hira brought coffee"
+      },
+      "photos": ["coffee"],
+      "entry": {
+        "by": "user",
+        "text": "Ammi taught me her chicken karahi this morning. I asked how much ginger and she said itna and showed me with her fingers. My notebook now says tomatoes: until it looks right. She slapped my hand for stirring too early. I'm 34 and a doctor.\n\nHira came from Islamabad for the day with proper coffee, and Ammi fed her twice. She quizzed me on toxicology for an hour while Ammi cooked and I got most of them. I did ten minutes of noons while she watched and she asked since when I'm an artist.\n\nBefore she left she found a photo of us at the uni pool in final year, hair like wet cats, grinning. We used to swim before every exam. I forgot I was that person. Best day in ages."
+      },
+      "chats": [
+        {
+          "at": "11:20",
+          "title": "Karahi by andaza",
+          "messages": [
+            ["me", "Ammi is teaching me her chicken karahi. I asked how much ginger and she said itna and showed me with her fingers."],
+            ["ai", "Itna is a classic unit. Are you writing it down?"],
+            ["me", "Trying. My notebook currently says tomatoes: until it looks right. Very scientific."],
+            ["ai", "That's how most of the best recipes are written, honestly."],
+            ["me", "She also slapped my hand for stirring too early. I'm 34 and a doctor."],
+            ["ai", "None of that counts in her kitchen. The karahi is in good hands, though."]
+          ]
+        },
+        {
+          "at": "17:50",
+          "title": "Hira is here",
+          "messages": [
+            ["me", "Hira's here from Islamabad for the day! She brought proper coffee and Ammi has already fed her twice."],
+            ["ai", "Twice already. Ammi's not messing about."],
+            ["me", "Hira quizzed me on toxicology for an hour while Ammi cooked. I got most of them. The metro map is weeping with joy."],
+            ["ai", "That's more than the rest of the week put together. Hira is a good friend."],
+            ["me", "Also did ten minutes of noons while she watched. She said since when are you an artist. Since never. Since Sunday mornings."],
+            ["ai", "That's a very good answer."]
+          ]
+        },
+        {
+          "at": "23:10",
+          "title": "The pool photo",
+          "messages": [
+            ["me", "Hira just left. She found a photo on her phone of us at the uni pool in final year. Hair like wet cats, grinning."],
+            ["ai", "That sounds like a great photo. How did it feel to see it?"],
+            ["me", "Weird. Nice weird. We used to swim before every exam. I forgot I was that person."],
+            ["ai", "She's still in there somewhere, under the rota."],
+            ["me", "Maybe. Best day in ages anyway. Karahi, Hira, toxicology and Ammi telling Hira embarrassing stories about me."],
+            ["ai", "A full, happy day. Sleep well."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -1,
+      "mood": 5,
+      "activities": ["calligraphy", "study", "cooking", "family"],
+      "prompts": {
+        "grateful": ["Ustad Rafiq", "Ammi taking Ibrahim to the park", "Kamran measuring the wall"],
+        "great": "My couplet on the wall",
+        "good": ["Did the full hour", "Ammi wrote down the karahi", "Best Sunday in a long time"]
+      },
+      "photos": ["desk"],
+      "entry": {
+        "by": "ai",
+        "text": "I finished the couplet. Ustad Rafiq held it up to the window for ages without saying anything and I nearly died. Then he said ab haath mein jaan aa gayi hai, there's life in your hand now. He's never said that to anyone in the class. He's put it on the wall with the senior students' work for a week, and Kamran has already measured the hallway wall for when I frame it.\n\nI rewrote the study plan, one hour a day instead of three. Kamran says it's a bus route now instead of the metro. Ammi took Ibrahim to the park so I could do the full hour, and she wrote down the karahi with actual numbers, then crossed half out and wrote andaza.\n\nI don't think I'll go back to swimming. Calligraphy is my Sunday morning thing now."
+      },
+      "chats": [
+        {
+          "at": "12:05",
+          "title": "My first full couplet",
+          "messages": [
+            ["me", "FINISHED THE COUPLET. Ustad Rafiq held it up to the window for ages and didn't say anything and I nearly died."],
+            ["ai", "The silence would have finished me. What did he say?"],
+            ["me", "Ab haath mein jaan aa gayi hai. There's life in your hand now. He's never said anything like that to anyone in the class."],
+            ["ai", "Oh, that's beautiful. A year of Sundays, and then that."],
+            ["me", "He put it on the wall with the senior students' work for a week. My hammock noons are on a wall."],
+            ["ai", "Not hammocks anymore. That's yours, up there with the seniors."],
+            ["me", "I'm going to frame it after. Kamran already measured the wall in the hallway. Architect behaviour."],
+            ["ai", "Of course he did. That's love in centimetres."]
+          ]
+        },
+        {
+          "at": "17:30",
+          "title": "Metro map, version two",
+          "messages": [
+            ["me", "Rewrote the study plan. One hour a day, not three. Kamran says it looks like a bus route now instead of the metro."],
+            ["ai", "A bus that actually runs beats a metro that doesn't. How did today go?"],
+            ["me", "Did the full hour. Ammi took Ibrahim to the park so I could. She also wrote down the karahi properly for me, with actual numbers, then crossed half of them out and wrote andaza."],
+            ["ai", "Ha, she couldn't help herself."],
+            ["me", "Honestly the best Sunday I've had in a long time."],
+            ["ai", "You deserved a day like this one."]
+          ]
+        },
+        {
+          "at": "20:45",
+          "title": "Back in the water?",
+          "started_by": "ai",
+          "kind": "decay_check",
+          "reason": "She hasn't swum in about two years, and it came up again with Hira's old pool photo on Saturday.",
+          "messages": [
+            ["ai", "That pool photo from last night stuck with me. Do you think you'd ever get back in the water?"],
+            ["me", "Honestly? No, not right now. I miss who I was when I swam more than the actual swimming. I don't miss chlorine hair."],
+            ["ai", "That's fair. Chlorine hair is nobody's favourite."],
+            ["me", "Calligraphy is my Sunday morning thing now. That's enough for this year."],
+            ["ai", "That sounds right to me. Your hands have found their new thing."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": 0,
+      "mood": 3,
+      "activities": ["work", "playgroup", "family"],
+      "prompts": {
+        "grateful": ["Ammi's tiffin", "Samosas", "Kamran doing drop-off"],
+        "better": "Actually doing the hour tonight"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Day shift today. Ammi got up before me and packed my lunch in a three compartment tiffin with a note that says eat properly. Leftover karahi, rice, and two pieces of sohan halwa she thinks Kamran doesn't know about. He knows.\n\nKamran did drop-off. Ibrahim was already asking if Musa would be there. Week two, no tears expected.\n\nIt was my first shift since I said no to Faisal, and it wasn't awkward at all, which is almost annoying. He brought samosas for the whole team and asked Bilal to swap instead, and Bilal said yes. Poor Bilal. I might send him Kamran's line.\n\nBusy shift, nothing dramatic. Tired but okay. Home to Ammi's food, and the plan is one hour of study tonight. The bus route begins."
+      },
+      "chats": [
+        {
+          "at": "07:10",
+          "title": "Lunch packed by Ammi",
+          "messages": [
+            ["me", "Day shift. Ammi got up before me and packed my lunch. Tiffin, three compartments, a note that says eat properly."],
+            ["ai", "That's a serious tiffin. What's in it?"],
+            ["me", "Leftover karahi, rice and two pieces of sohan halwa she thinks Kamran doesn't know about."],
+            ["ai", "He knows. He definitely knows."],
+            ["me", "Kamran's doing drop-off. Ibrahim's already asking if Musa will be there. Week two, no tears expected."],
+            ["ai", "Week two with a best friend waiting. Hope your Monday is half as good."],
+            ["me", "Plan is one hour of study tonight. The bus route begins."],
+            ["ai", "Love that. Have a good shift."]
+          ]
+        },
+        {
+          "at": "19:50",
+          "title": "Faisal after the no",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "Last Thursday she said no to a colleague's shift swap for the first time, and today was her first shift back with him.",
+          "messages": [
+            ["ai", "First shift since you said no to Faisal. Was it awkward?"],
+            ["me", "Not at all, which is almost annoying. He brought samosas for the whole team and asked Bilal to swap instead. Bilal said yes."],
+            ["ai", "Ha, so Bilal is the new vending machine."],
+            ["me", "Poor Bilal. I might send him Kamran's line."],
+            ["ai", "Kamran's line is the gift that keeps giving. Glad today was easy."],
+            ["me", "Tired but okay. Busy shift, nothing dramatic. Home to Ammi's food."],
+            ["ai", "That's a good kind of tired. Enjoy dinner."]
+          ]
+        }
+      ]
+    }
+  ],
+  "notifications": [
+    {
+      "offset": -10,
+      "at": "15:30",
+      "kind": "follow_up",
+      "question": "Did you manage to get any sleep after this morning?",
+      "reason": "She came off her Thursday night shift shaken by a very sick child and couldn't make herself drive home.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -6,
+      "at": "13:00",
+      "kind": "decay_check",
+      "question": "Have you had a chance to cook any of Ammi's recipes since that masoor daal last week?",
+      "reason": "She hasn't mentioned cooking her mother's recipes since the masoor daal she made last Thursday before her nights.",
+      "status": "dismissed",
+      "interest": "cooking"
+    },
+    {
+      "offset": -1,
+      "at": "22:30",
+      "kind": "follow_up",
+      "question": "Did you ever track down Musa's mama, or is the playdate still on hold?",
+      "reason": "Ibrahim asked on Thursday if his new playgroup friend Musa can come to their house, and she still has to find Musa's mother.",
+      "status": "pending"
+    },
+    {
+      "offset": 0,
+      "at": "22:40",
+      "kind": "follow_up",
+      "question": "Did the bus route survive its first night?",
+      "reason": "On Sunday she rewrote her FCPS study plan to one realistic hour a day, starting tonight.",
+      "status": "pending"
+    }
+  ],
+  "reflections": [
+    {
+      "weeks_ago": 1,
+      "content": {
+        "summary": "Your week started at the playgroup gate with Ibrahim holding on to your dupatta, and it ended with your first full couplet on Ustad Rafiq's wall. The first half was sleep debt and someone else's night shift, softened by news that the little boy from that hard night was breathing on his own. It turned on Thursday with a good catch on an ECG, a new friend called Musa, and the first time you said no to Faisal.",
+        "themes": [
+          "Ibrahim's first week at playgroup",
+          "Sleep debt from the rota",
+          "Saying no to shift swaps",
+          "Ammi in the kitchen",
+          "Your first full couplet"
+        ],
+        "mood": "You were low on Monday and Wednesday with a tired, mixed Tuesday in between, then climbed from Thursday to a great Saturday and Sunday with Ammi, Hira and your class.",
+        "wins": [
+          "Your good catch on the ECG, and Dr Naveed saying so in front of everyone",
+          "Saying no to Faisal, short and plain",
+          "Ustad Rafiq telling you there is life in your hand now",
+          "Ibrahim going from twenty minutes of tears to not looking back"
+        ],
+        "carry_forward": [
+          "Keep the study plan a bus route, not a metro",
+          "Find Musa's mama",
+          "Get more of Ammi's recipes into the notebook while she is here"
+        ]
+      }
+    }
+  ]
+}

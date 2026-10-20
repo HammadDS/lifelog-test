@@ -1,0 +1,644 @@
+{
+  "person": {
+    "name": "Ayesha",
+    "full_name": "Ayesha Malik",
+    "email": "ayesha@lifelog.dev",
+    "timezone": "Asia/Karachi"
+  },
+  "interests": [
+    {
+      "name": "running",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "goal": "Islamabad 10K on 1 November, her first",
+        "longest run": "8K at F-9 Park",
+        "injury": "early shin splints in the left shin",
+        "physio": "Dr Farah, easy runs only for now",
+        "habit": "runs before school"
+      }
+    },
+    {
+      "name": "baking",
+      "first": -10,
+      "last": -1,
+      "facts": {
+        "signature": "banana bread with cardamom, her nana's touch",
+        "starter": "a sourdough starter named Gulab",
+        "sourdough": "first loaf came out flat, the second one worked"
+      }
+    },
+    {
+      "name": "book club",
+      "first": -10,
+      "last": -1,
+      "facts": {
+        "host": "Sana",
+        "members": "six friends",
+        "last book": "Tuesdays with Morrie, finished it"
+      }
+    },
+    {
+      "name": "sister's wedding",
+      "first": -9,
+      "last": -1,
+      "facts": {
+        "sister": "Mahnoor",
+        "dates": "mehndi on 12 December, barat on 14 December",
+        "dress": "deep green, Ammi approved",
+        "mehndi playlist": "half old songs, half new",
+        "mehndi menu": "eight dishes, a compromise"
+      }
+    },
+    {
+      "name": "teaching",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "class": "grade 4, 34 students",
+        "student": "Hamza, struggles reading aloud, now volunteering",
+        "inspection": "went well, the lead inspector praised her fractions lesson",
+        "colleague": "Fatima"
+      }
+    },
+    {
+      "name": "pottery",
+      "first": -3,
+      "last": -3,
+      "status": "dropped",
+      "facts": {
+        "tried": "one class with Sana",
+        "result": "a bowl that became an ashtray"
+      }
+    }
+  ],
+  "days": [
+    {
+      "offset": -11,
+      "mood": 3,
+      "activities": ["running", "work"],
+      "prompts": {
+        "good": ["Hamza let me sit with him at break", "5K done before sunrise", "Ammi walked to the gate without her stick"],
+        "better": "Actually eating lunch"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Ran 5K before school this morning. My legs felt like bricks, but it's done, and the 10K on 1 November feels a little more real. It will be my first proper one.\n\nAt school, Hamza threw his notebook across the room during reading. I think he would rather look naughty than look slow, because the longer words trip him up and the others giggle. At break I sat with him and we read together, just the two of us, and he did fine when nobody was watching. Afterwards he helped me stack the chairs without being asked, which from a nine year old is basically a peace treaty.\n\nAmmi walked to the gate today without her stick."
+      },
+      "chats": [
+        {
+          "at": "07:05",
+          "title": "Early 5K before school",
+          "messages": [
+            ["me", "Did 5K before school. Legs felt like bricks but it's done."],
+            ["ai", "Bricks still count. An early run before a school day takes some doing."],
+            ["me", "Ten weeks of this and then the 10K. 1st November."],
+            ["ai", "That's not far off now. Is this your first 10K?"],
+            ["me", "First proper one. I did a 5K fun run last year and loved it."],
+            ["ai", "Then this one is going to feel big, in a good way."]
+          ]
+        },
+        {
+          "at": "21:20",
+          "title": "Hamza and the notebook",
+          "messages": [
+            ["me", "Hamza threw his notebook across the room today. In front of everyone."],
+            ["ai", "Oof. That's a hard moment to stay steady in. What set him off?"],
+            ["me", "Reading aloud. He gets stuck on the longer words and the others giggle. I think he'd rather look naughty than look slow."],
+            ["ai", "That makes a lot of sense, sadly. Kids will often take trouble over embarrassment."],
+            ["me", "I sat with him at break and we read together, just us. He did fine when nobody was watching."],
+            ["ai", "That's a lovely thing to have done. How did he seem after?"],
+            ["me", "Quiet but okay. He helped me stack the chairs, which is basically a peace treaty from a nine year old."],
+            ["ai", "Ha, chair stacking is a serious treaty."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -10,
+      "mood": 4,
+      "activities": ["work", "baking", "friends", "reading"],
+      "prompts": {
+        "grateful": ["Friday", "Sana's voice notes", "cardamom tea"],
+        "great": "Book club and banana bread"
+      },
+      "photos": ["bread"],
+      "entry": {
+        "by": "ai",
+        "text": "Friday, finally. Book club was at Sana's tonight and I promised banana bread. We're reading Tuesdays with Morrie and I've already cried twice, and I'm only halfway.\n\nThere were six of us and we ended up talking more about our own grandparents than about the book, which was the best part. Sana said my banana bread was better than her mum's, and I will be telling people that forever. I put cardamom in it this time, the way Nana used to put it in everything. Three people asked for the recipe. I'm going to pretend it's a family secret."
+      },
+      "chats": [
+        {
+          "at": "07:30",
+          "title": "Book club at Sana's",
+          "messages": [
+            ["me", "Friday! Book club tonight at Sana's. I promised banana bread."],
+            ["ai", "A Friday with banana bread at the end of it sounds right. What are you reading?"],
+            ["me", "Tuesdays with Morrie. I've cried twice and I'm only halfway."],
+            ["ai", "That one does that to people. Hope there are tissues at Sana's."]
+          ]
+        },
+        {
+          "at": "22:45",
+          "title": "Banana bread wins book club",
+          "messages": [
+            ["me", "Book club was so good. Six of us, and we talked more about our own grandparents than the book."],
+            ["ai", "Those are the best book clubs. The book is just the door."],
+            ["me", "Sana said my banana bread was better than her mum's. I will be telling everyone this forever."],
+            ["ai", "As you should. In some households that's a lifetime achievement."],
+            ["me", "I added cardamom this time. Nana used to put it in everything."],
+            ["ai", "That's a nice way to keep her around. Did anyone ask for the recipe?"],
+            ["me", "Three people. I'm going to pretend it's a family secret."],
+            ["ai", "Mysterious. I like it."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -9,
+      "mood": 5,
+      "activities": ["running", "family", "wedding prep", "outdoors"],
+      "prompts": {
+        "good": ["8K, my longest run ever", "the green dress moment", "chaat with Mahnoor after"],
+        "better": "Stretching after the run, not five hours later"
+      },
+      "photos": ["park"],
+      "entry": {
+        "by": "ai",
+        "text": "8K in F-9 Park this morning, the longest I've ever run. The last kilometre was rough, but I sprinted the final hundred metres anyway and a man walking his dog clapped.\n\nSpent the afternoon dress shopping with Mahnoor for the wedding. Four shops, zero decisions. The mehndi is on the 12th of December and the barat on the 14th. Ammi wants everything perfect and Mahnoor wants everything simple, and I'm in the middle holding everyone's bags. I love it, honestly. Mahnoor tried on a deep green dress and went completely quiet, and I knew. She just needs Ammi to see it. We had chaat on the way home."
+      },
+      "chats": [
+        {
+          "at": "08:50",
+          "title": "Longest run yet at 8K",
+          "messages": [
+            ["me", "8K long run done in F-9 Park! Longest I've ever run."],
+            ["ai", "8K! A new longest. How did it feel by the end?"],
+            ["me", "The last kilometre was rough but I sprinted the final hundred metres like an idiot. A man walking his dog clapped."],
+            ["ai", "A dog-walker ovation is the best kind. Enjoy the rest of your Saturday."]
+          ]
+        },
+        {
+          "at": "20:30",
+          "title": "Wedding dress shopping with Mahnoor",
+          "messages": [
+            ["me", "Spent the afternoon dress shopping with Mahnoor for the wedding. Four shops, zero decisions."],
+            ["ai", "Four shops and nothing chosen sounds exhausting. When's the wedding?"],
+            ["me", "Mid December. Mehndi on the 12th, barat on the 14th. Ammi wants everything perfect and Mahnoor wants everything simple."],
+            ["ai", "The classic wedding tug of war. Where do you land?"],
+            ["me", "In the middle, holding everyone's bags. I love it though. Mahnoor tried on a deep green one and went quiet, and I knew."],
+            ["ai", "That quiet moment usually says more than anything. Is green the one, then?"],
+            ["me", "I think so. She just needs Ammi to see it."],
+            ["ai", "Fingers crossed the green wins."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -8,
+      "mood": 3,
+      "activities": ["work", "rest", "family"],
+      "entry": {
+        "by": "user",
+        "text": "Quiet Sunday. Left shin sore from yesterday's long run, so I rested it and spent the evening planning fractions for next week. Paper pizzas, cut into halves and quarters. Biscuit supervised from the top of my planner. Called Ammi, she's walking better every day."
+      },
+      "chats": [
+        {
+          "at": "13:10",
+          "title": "Sore left shin",
+          "messages": [
+            ["me", "My left shin is sore today. Probably from yesterday."],
+            ["ai", "Shins can grumble after a big jump in distance. Is it sore to touch, or just when you walk?"],
+            ["me", "A bit of both. I'm going to rest it today."],
+            ["ai", "A lazy Sunday it is, then."]
+          ]
+        },
+        {
+          "at": "21:50",
+          "title": "Pizza fractions lesson plan",
+          "messages": [
+            ["me", "Spent the evening lesson planning. Next week is fractions and I have to make them interesting for 34 kids."],
+            ["ai", "Fractions for 34 nine year olds is a big ask. Got anything up your sleeve?"],
+            ["me", "Pizza, obviously. Paper pizzas. They cut them into halves and quarters."],
+            ["ai", "Pizza fractions are hard to resist."],
+            ["me", "Biscuit sat on my planner the whole time. Very supportive."],
+            ["ai", "Every planner needs a cat on it. Quality control."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -7,
+      "mood": 2,
+      "activities": ["work", "rest"],
+      "prompts": {
+        "good": ["Fatima brought samosas to the staffroom"],
+        "better": "Not catastrophising about the inspection"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Shin still hurt this morning so I skipped my run, and I was annoyed about it all day.\n\nAt school we found out an inspection team is visiting next Monday, and the whole staffroom went into a panic. They will sit in on my class. Hamza had another bad day too and ripped up his worksheet, and it was the same thing again, reading. I need to find a way to help him without singling him out. Fatima brought samosas to the staffroom, which helped more than it should have.\n\nCouldn't sleep tonight. The inspection, my shin and the wedding were all going round at once."
+      },
+      "chats": [
+        {
+          "at": "07:40",
+          "title": "Skipping a run",
+          "messages": [
+            ["me", "Shin still hurts. Skipped my run. Annoyed."],
+            ["ai", "That's frustrating when you were on a roll. One skipped run won't undo the 8K."]
+          ]
+        },
+        {
+          "at": "16:30",
+          "title": "Inspection news at school",
+          "messages": [
+            ["me", "Big news at school. Inspection team visiting next Monday. Everyone is panicking."],
+            ["ai", "A week's notice is enough to set off any staffroom. How are you feeling about it?"],
+            ["me", "Nervous. They'll sit in on my class. And Hamza had another bad day, he ripped his worksheet."],
+            ["ai", "That's a lot landing on one Monday. Was it reading again?"],
+            ["me", "Same thing. I need to help him without singling him out."],
+            ["ai", "That's a thoughtful problem to be stuck on."]
+          ]
+        },
+        {
+          "at": "22:10",
+          "title": "Can't switch off tonight",
+          "messages": [
+            ["me", "Can't sleep. Thinking about the inspection and my shin and the wedding all at once."],
+            ["ai", "That's a crowded head for a Monday night. Want to talk any of it through, or just get it out?"],
+            ["me", "Just get it out I think. Writing it here helps."],
+            ["ai", "Then get it all out. I'm here."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -6,
+      "mood": 3,
+      "activities": ["work", "family", "rest"],
+      "prompts": {
+        "grateful": ["Ammi's progress", "a free period", "ginger tea"],
+        "great": "Good news at the physio"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Saw Dr Farah about my shin. Early shin splints, not a fracture. No running for three days, then easy runs only. I'm relieved it isn't worse, but now I'm worried about the 10K. Nineteen days to go.\n\nIn the evening I took Ammi for her knee checkup, and the doctor said she's healing faster than expected. She told him it's because she refuses to sit still, then lectured him about his weight. She's already planning to dance at the mehndi. It was good to see her so much like herself again."
+      },
+      "chats": [
+        {
+          "at": "12:30",
+          "title": "Physio verdict on the shin",
+          "messages": [
+            ["me", "Physio said it's early shin splints. No running for three days, then easy runs only."],
+            ["ai", "Three days off is annoying but not the end of the plan. How do you feel about it?"],
+            ["me", "Relieved it's not a fracture. Worried about the 10K."],
+            ["ai", "Both make sense. Nineteen days is still a good runway."]
+          ]
+        },
+        {
+          "at": "20:40",
+          "title": "Ammi's knee checkup",
+          "messages": [
+            ["me", "Took Ammi for her knee checkup. The doctor said she's healing faster than expected."],
+            ["ai", "That's lovely news. How did she take it?"],
+            ["me", "She told the doctor it's because she refuses to sit still. Then she lectured him about his weight."],
+            ["ai", "Healing and handing out advice. Sounds like she's back to herself."],
+            ["me", "Completely. She's already planning to dance at the mehndi."],
+            ["ai", "Now that's a goal worth a knee."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -5,
+      "mood": 2,
+      "activities": ["work", "baking", "family"],
+      "prompts": {
+        "good": ["Hamza finished a whole worksheet", "Biscuit purring on my lap", "no shin pain when walking"],
+        "better": "Not hanging up on Mahnoor"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Long, heavy day. Inspection prep until six, then home to try my first sourdough. It came out flat like a frisbee. I think my starter wasn't ready. I named it Gulab, and today Gulab let me down.\n\nThen Mahnoor and I argued about the mehndi playlist. She wants all old songs and I want some new ones too. It was a small argument, but I hung up on her, which I never do, and it has been sitting with me all evening. I'll call her tomorrow.\n\nSmall good things: Hamza finished a whole worksheet, and my shin didn't hurt when I walked."
+      },
+      "chats": [
+        {
+          "at": "07:15",
+          "title": "Morning shin check",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "She saw Dr Farah about her shin yesterday and was told to rest it for three days.",
+          "messages": [
+            ["ai", "Morning. How's the shin after yesterday's verdict?"],
+            ["me", "Better, I think. It doesn't hurt when I walk, only when I press it."],
+            ["ai", "Walking without pain is a good place to be."]
+          ]
+        },
+        {
+          "at": "19:15",
+          "title": "Flat sourdough and a fight",
+          "messages": [
+            ["me", "Tried my first sourdough. It came out flat like a frisbee."],
+            ["ai", "A sourdough frisbee is practically a rite of passage. What do you think went wrong?"],
+            ["me", "My starter wasn't ready, I think. I named it Gulab and now Gulab has let me down."],
+            ["ai", "Poor Gulab. Starters can take a while to wake up."],
+            ["me", "And then Mahnoor and I argued about the mehndi playlist. She wants all old songs, I want some new ones."],
+            ["ai", "That's a very specific wedding argument. A big one or a small one?"],
+            ["me", "Small. But I hung up on her, which I never do."],
+            ["ai", "Sounds like that part is sitting with you."],
+            ["me", "It is. I'll call her tomorrow."],
+            ["ai", "Sounds like a plan."]
+          ]
+        },
+        {
+          "at": "22:30",
+          "title": "A long heavy day",
+          "messages": [
+            ["me", "Bad day overall. Inspection prep until 6, then the bread, then the fight."],
+            ["ai", "That's a long, heavy day. Hope tomorrow is kinder."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -4,
+      "mood": 4,
+      "activities": ["work", "family", "friends"],
+      "prompts": {
+        "grateful": ["Mahnoor", "the bus being on time", "Hamza's grin"],
+        "kind": "You are doing more than enough."
+      },
+      "photos": ["fabric"],
+      "entry": {
+        "by": "ai",
+        "text": "Hamza read a full paragraph aloud today. I gave him a short one I had picked with words I knew he could manage, and he volunteered. Someone started clapping and then the whole class joined in. He went bright red and grinned all afternoon. I nearly cried at my desk.\n\nCalled Mahnoor in the evening, which I had been dreading all day. We agreed on half old songs and half new for the mehndi, and she apologised first, which never happens. She sent me a photo of the green dress afterwards. Ammi approved. The green wins after all."
+      },
+      "chats": [
+        {
+          "at": "07:30",
+          "title": "Calling Mahnoor today",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "She hung up on Mahnoor during last night's argument about the mehndi playlist and said she would call her today.",
+          "messages": [
+            ["ai", "Morning. Still planning to call Mahnoor today?"],
+            ["me", "Tonight, after school. I'm dreading it a bit, which is silly over a playlist."],
+            ["ai", "Not silly at all, she's your sister. Hope it's an easy one."]
+          ]
+        },
+        {
+          "at": "16:45",
+          "title": "Hamza reads aloud",
+          "messages": [
+            ["me", "Hamza read a full paragraph aloud today! I chose a short one with words he knew, and he volunteered."],
+            ["ai", "He volunteered! That's huge for him. How did the class react?"],
+            ["me", "Someone started clapping and then everyone did. He went bright red and grinned all afternoon."],
+            ["ai", "That's the kind of moment teachers keep for years."],
+            ["me", "I nearly cried at my desk."],
+            ["ai", "I'd have been surprised if you hadn't."]
+          ]
+        },
+        {
+          "at": "21:30",
+          "title": "Making up with Mahnoor",
+          "messages": [
+            ["me", "Called Mahnoor. We agreed on half old songs, half new. And she apologised first, which never happens."],
+            ["ai", "Half and half is a very fair peace. Glad you two sorted it."],
+            ["me", "She sent me a photo of the green dress too. Ammi approved."],
+            ["ai", "The green wins after all."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -3,
+      "mood": 3,
+      "activities": ["work", "friends", "pottery"],
+      "entry": {
+        "by": "ai",
+        "text": "Stayed late for inspection prep again and made charts for my wall that I will never look at again. I'm tired, but my classroom has never looked this good.\n\nSana dragged me to a pottery class tonight. I made something that was supposed to be a bowl and turned into an ashtray, and I don't smoke. Pottery isn't for me, I think. Sana loved it and she's going back next week. I'll stick to baking. Gulab is finally bubbly, so I'm trying sourdough again tomorrow."
+      },
+      "chats": [
+        {
+          "at": "12:40",
+          "title": "How Gulab is doing",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "Her first sourdough came out flat on Wednesday and she blamed her starter, Gulab.",
+          "messages": [
+            ["ai", "How's Gulab doing after the frisbee?"],
+            ["me", "Alive and very bubbly, actually. I'm giving him one more day before I try again."],
+            ["ai", "A bubbly Gulab sounds promising. Good luck to you both tomorrow."]
+          ]
+        },
+        {
+          "at": "17:20",
+          "title": "More inspection prep",
+          "messages": [
+            ["me", "Stayed late for inspection prep again. Made charts for my wall that I will never look at again."],
+            ["ai", "Charts for the inspectors' eyes only. Classic. How are you holding up?"],
+            ["me", "Tired. But my classroom has never looked this good."],
+            ["ai", "Then at least the walls are ready."]
+          ]
+        },
+        {
+          "at": "22:00",
+          "title": "Pottery class with Sana",
+          "messages": [
+            ["me", "Sana dragged me to a pottery class tonight. I made something that was supposed to be a bowl."],
+            ["ai", "Supposed to be a bowl sounds promising. What did it become?"],
+            ["me", "An ashtray, basically. I don't smoke. I don't think pottery is for me."],
+            ["ai", "Fair enough. Not every hobby has to stick."],
+            ["me", "Sana loved it though. She's going back next week. I'll stick to baking."],
+            ["ai", "Baking it is."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -2,
+      "mood": 5,
+      "activities": ["running", "baking", "outdoors", "rest"],
+      "prompts": {
+        "grateful": ["running again", "a slow Saturday", "Gulab"],
+        "great": "An easy run with no pain",
+        "good": ["no shin pain at all", "real bread", "a long nap"],
+        "better": "Nothing, honestly"
+      },
+      "photos": ["sourdough"],
+      "entry": {
+        "by": "ai",
+        "text": "First run back after the shin. An easy 5K and no pain at all. It felt like being let out of jail, and I had to stop myself from going faster.\n\nThen Gulab redeemed himself. My second sourdough is actually bread this time. I fed the starter twice a day and waited until it doubled before baking. Patience, basically, which is not my strength. Half the loaf is going to Ammi tomorrow.\n\nA slow, happy Saturday with a long nap in the middle of it."
+      },
+      "chats": [
+        {
+          "at": "09:10",
+          "title": "First run back",
+          "messages": [
+            ["me", "First run back after the shin. Easy 5K, no pain at all!"],
+            ["ai", "No pain at all, that's the best news. How did it feel to be back out?"],
+            ["me", "Like being let out of jail. I had to stop myself from going faster."],
+            ["ai", "Holding back takes discipline. Nicely done."]
+          ]
+        },
+        {
+          "at": "18:40",
+          "title": "Gulab redeems himself",
+          "messages": [
+            ["me", "Gulab redeemed himself. Second sourdough is actually bread this time!"],
+            ["ai", "From frisbee to bread in three days. What changed?"],
+            ["me", "Fed the starter twice a day and waited until it doubled. Patience, basically. Not my strength."],
+            ["ai", "Patience and Gulab, a winning team."],
+            ["me", "Taking half to Ammi tomorrow."],
+            ["ai", "She'll love that."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -1,
+      "mood": 4,
+      "activities": ["family", "wedding prep", "reading", "rest"],
+      "prompts": {
+        "good": ["Ammi dancing in the kitchen", "finishing the book", "eight dishes, apparently"],
+        "better": "Less phone, more sleep"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Family lunch at Ammi's. She ate three slices of my bread and pretended she was only being polite. She's walking without the stick most of the day now, and she danced a little in the kitchen to show off.\n\nAfterwards we planned the mehndi menu. Ammi wanted twelve dishes and Mahnoor wanted four. We settled on eight and nobody is happy, which Ammi says means it's fair.\n\nFinished Tuesdays with Morrie tonight. I want to call Nana more. I'll call him tomorrow after school, if I survive the inspection."
+      },
+      "chats": [
+        {
+          "at": "15:30",
+          "title": "Family lunch at Ammi's",
+          "messages": [
+            ["me", "Family lunch at Ammi's. She ate three slices of my bread and pretended she was being polite."],
+            ["ai", "Three slices isn't polite, that's a review. How's she doing?"],
+            ["me", "Walking without the stick most of the day now. She danced a little to show off."],
+            ["ai", "Practising for the mehndi already."],
+            ["me", "We planned the mehndi menu after. Ammi wants twelve dishes. Mahnoor wants four."],
+            ["ai", "Somewhere between four and twelve, a compromise is waiting."],
+            ["me", "We settled on eight and nobody is happy, which Ammi says means it's fair."],
+            ["ai", "Ammi might be onto something."]
+          ]
+        },
+        {
+          "at": "22:15",
+          "title": "Finishing Tuesdays with Morrie",
+          "messages": [
+            ["me", "Finished Tuesdays with Morrie. I think I'm going to call my grandfather more."],
+            ["ai", "That's a lovely thing to take from a book. When did you last speak to him?"],
+            ["me", "Two weeks ago. Too long. I'll call him after school tomorrow, if I survive the inspection."],
+            ["ai", "You'll survive. And he'll be glad to hear from you."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": 0,
+      "mood": 5,
+      "activities": ["work", "running", "family"],
+      "prompts": {
+        "grateful": ["a full night's sleep", "Fatima's good-luck text", "my shin behaving"],
+        "great": "Staying calm in the lesson",
+        "kind": "You know your kids better than any inspector does.",
+        "good": ["the lead inspector's comment", "Hamza reading again", "an hour with Nana"],
+        "better": "Eating lunch, again"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Inspection day. I ran an easy 4K first thing to calm my nerves, and it worked.\n\nThey sat in on my fractions lesson, paper pizzas and all, and the lead inspector said it was one of the most engaging lessons she had seen this term. Then Hamza read his paragraph again, in front of the inspectors, without being asked. She wrote his name down as an example of good inclusion. He will never know how much that matters.\n\nCalled Nana tonight and we talked for an hour about his school days. He says he walked six miles to school, each way. The distance grows every time he tells it."
+      },
+      "chats": [
+        {
+          "at": "06:50",
+          "title": "Inspection day run",
+          "messages": [
+            ["me", "Inspection day. Ran an easy 4K to calm my nerves."],
+            ["ai", "A run before the big day is a good call. The prep is done."]
+          ]
+        },
+        {
+          "at": "15:45",
+          "title": "The inspection went well",
+          "messages": [
+            ["me", "Inspection done! They sat in on my fractions lesson and the lead inspector said it was one of the most engaging lessons she'd seen this term."],
+            ["ai", "That's brilliant! The paper pizzas came through. How do you feel?"],
+            ["me", "Like I could sleep for a week. And Hamza read his paragraph again, in front of the inspectors, without being asked."],
+            ["ai", "That might be the best part of the whole day."],
+            ["me", "It really is. The inspector wrote his name down as an example of good inclusion."],
+            ["ai", "He'll never know how much that matters."]
+          ]
+        },
+        {
+          "at": "21:30",
+          "title": "An hour with Nana",
+          "messages": [
+            ["me", "Called Nana tonight. We talked for an hour about his school days. He used to walk six miles to school."],
+            ["ai", "An hour with Nana, that's a good call to have made. Six miles each way?"],
+            ["me", "Each way, he says. The distance grows every time he tells it."],
+            ["ai", "That's how the best stories work."]
+          ]
+        }
+      ]
+    }
+  ],
+  "notifications": [
+    {
+      "offset": -8,
+      "at": "18:15",
+      "kind": "quiet",
+      "question": "How's the lazy Sunday going?",
+      "reason": "She has been quiet since lunchtime, when she said she was resting her sore shin.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -4,
+      "at": "13:00",
+      "kind": "decay_check",
+      "interest": "book club",
+      "question": "Still crying your way through Tuesdays with Morrie?",
+      "reason": "Book club has not come up since last Friday's meeting at Sana's.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -1,
+      "at": "22:40",
+      "kind": "follow_up",
+      "interest": "book club",
+      "question": "Any idea what book club is reading next?",
+      "reason": "She finished Tuesdays with Morrie tonight.",
+      "status": "pending"
+    },
+    {
+      "offset": 0,
+      "at": "19:30",
+      "kind": "follow_up",
+      "interest": "running",
+      "question": "How did the shin hold up on this morning's run?",
+      "reason": "This morning's 4K was her first run of the new week and only her second since the shin splints.",
+      "status": "pending"
+    },
+    {
+      "offset": 0,
+      "at": "22:30",
+      "kind": "follow_up",
+      "interest": "teaching",
+      "question": "Think Hamza will put his hand up again now the inspectors have gone?",
+      "reason": "Hamza read aloud unasked in front of the inspectors today, after a rough couple of weeks with reading.",
+      "status": "pending"
+    }
+  ],
+  "reflections": [
+    {
+      "weeks_ago": 1,
+      "content": {
+        "summary": "A hard start and a soft landing. The week opened with a sore shin, an inspection announcement and a sleepless Monday, and it ended with real bread, a pain-free run and Ammi dancing in the kitchen.",
+        "themes": ["Inspection nerves", "Getting back to running", "Hamza finding his voice", "Wedding plans with Mahnoor"],
+        "mood": "You started low on Monday and Wednesday, then climbed steadily to a great Saturday.",
+        "wins": ["Hamza read a paragraph aloud and the class clapped", "Your second sourdough actually worked", "Your first run back had no shin pain"],
+        "carry_forward": ["Keep the runs easy until the shin has fully settled", "Call Nana more, like you promised yourself"]
+      }
+    }
+  ]
+}

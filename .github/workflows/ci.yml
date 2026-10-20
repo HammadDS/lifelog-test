@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: buddy
+          POSTGRES_PASSWORD: buddy
+          POSTGRES_DB: buddy_test
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U buddy" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://buddy:buddy@localhost:5434/buddy_test
+      JWT_SECRET: ci-only-secret-that-is-long-enough-0123456789
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - name: Migrations match the models
+        run: uv run alembic upgrade head && uv run alembic check
+      - name: Tests (they run on the real migrations)
+        run: uv run pytest -q
+      - name: Demo data still matches its format
+        run: for f in demo/*.json; do uv run python -m demo.check "$f"; done
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npm run build
+      - name: No known high-severity issues in shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  images:
+    needs: [backend, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t lifelog-backend backend
+      - run: docker build -t lifelog-web web

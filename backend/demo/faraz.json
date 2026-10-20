@@ -1,0 +1,807 @@
+{
+  "person": {
+    "name": "Faraz",
+    "full_name": "Faraz Ali Khan",
+    "email": "faraz@lifelog.dev",
+    "timezone": "Asia/Karachi"
+  },
+  "interests": [
+    {
+      "name": "rose garden",
+      "first": -11,
+      "last": -2,
+      "facts": {
+        "yellow rose": "by the back wall, no buds for two seasons, then one bud the size of a chickpea",
+        "cuttings": "six cuttings from the red damask rose, potted with sand and a little honey",
+        "father's rose": "the red damask bush came from his father's courtyard in Charsadda",
+        "new bed": "dug by the side wall, and lifting the big terracotta pot cost him his back for days"
+      }
+    },
+    {
+      "name": "walking club",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "when": "6am, four rounds of Jinnah Park",
+        "friends": "Gul Khan and Pervaiz",
+        "pervaiz": "talks the whole way about his son-in-law's car, now sold at a loss",
+        "fasting sugar": "142 at the start, 151 after missing walks, 126 by the last Monday"
+      }
+    },
+    {
+      "name": "urdu poetry",
+      "first": -10,
+      "last": -1,
+      "facts": {
+        "poets": "Faiz and Ghalib",
+        "ritual": "reads aloud to Nasreen on the roof after Isha",
+        "book": "the copy of Faiz that Nasreen gave him when they were engaged",
+        "her favourite": "Mujh se pehli si mohabbat, which she says he reads too fast"
+      }
+    },
+    {
+      "name": "cricket",
+      "first": -5,
+      "last": -4,
+      "facts": {
+        "team": "Pakistan",
+        "big win": "won in the last over, watched at Gul Khan's house",
+        "1992": "listened with his father and Iqbal round a small radio in his father's shop",
+        "pakoras": "Gul Khan's wife makes them for every match, he ate only two"
+      }
+    },
+    {
+      "name": "arham",
+      "first": -10,
+      "last": -1,
+      "facts": {
+        "who": "his grandson, Sadia's son, 6, stays at weekends",
+        "school play": "played a tree and waved one branch at his Nana",
+        "garden job": "in charge of the cuttings with a green watering can, named one pot Nana",
+        "teacher's verdict": "the most cheerful tree she has ever had"
+      }
+    },
+    {
+      "name": "pharmacy",
+      "first": -11,
+      "last": 0,
+      "facts": {
+        "shop": "the family pharmacy in Saddar, Peshawar, which he has run for thirty years",
+        "sadia": "his daughter, a pharmacist, handled the drug inspector alone and keeps the accounts on the computer",
+        "handover": "told Sadia she will run it from the new year, and he will come in mornings",
+        "ledger cabinet": "Sadia finally gets to throw it out"
+      }
+    },
+    {
+      "name": "chess club",
+      "first": -11,
+      "last": -4,
+      "status": "dropped",
+      "facts": {
+        "where": "the community hall, Thursday evenings",
+        "record": "lost three games to a college boy with a clock",
+        "verdict": "his mind is happier with Ghalib than with bishops",
+        "last time": "skipped it for the cricket at Gul Khan's"
+      }
+    }
+  ],
+  "days": [
+    {
+      "offset": -11,
+      "mood": 3,
+      "activities": ["walking", "sugar", "pharmacy", "garden", "chess"],
+      "prompts": {
+        "good": [
+          "Four rounds with Gul Khan and Pervaiz",
+          "Sadia got a better price from the supplier",
+          "Nasreen's joke about the meter"
+        ],
+        "better": "Leaving the chess clock to the young ones"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Four rounds of Jinnah Park this morning with Gul Khan and Pervaiz. Pervaiz talked the whole way about his son-in-law's new car. My fasting sugar was 142, not wonderful and not a disaster, and Nasreen said I looked at the meter like it owed me money.\n\nAt lunch I watched Sadia spend forty minutes on the phone with the Lahore supplier and get the price down. I would have shouted and got nowhere. Sometimes I think the shop does not need me as much as I need the shop.\n\nIn the evening I went to the chess club for the second time and lost three games to a college boy with a clock. My mind is happier with Ghalib than with bishops. The yellow rose by the back wall still has no buds, two seasons now. Nasreen says it is waiting for an apology."
+      },
+      "chats": [
+        {
+          "at": "06:50",
+          "title": "Back from the walking club",
+          "messages": [
+            ["me", "Assalam o Alaikum. Back from the walking club. Four rounds of Jinnah Park with Gul Khan and Pervaiz, and Pervaiz talked for all four."],
+            ["ai", "Walaikum Assalam. Four rounds is a proper start to a Thursday. What was Pervaiz on about?"],
+            ["me", "His son-in-law, as always. The boy has bought a car he cannot afford and Pervaiz has opinions about every bolt of it."],
+            ["ai", "Ha. That should keep him going for a good few rounds yet."],
+            ["me", "Fasting sugar was 142 this morning. Not wonderful, not a disaster. Nasreen says I looked at the meter like it owed me money."],
+            ["ai", "Nasreen doesn't miss much, does she."],
+            ["me", "Nothing at all. I check it every morning before chai. Thirty years of telling customers to do it, so I had better do it myself."],
+            ["ai", "Fair enough. The pharmacist can hardly skip it."]
+          ]
+        },
+        {
+          "at": "13:40",
+          "title": "Quiet hour at the counter",
+          "messages": [
+            ["me", "Lunch at the counter. Sadia spent forty minutes on the phone with the supplier from Lahore and got the price down. I would have shouted and got nowhere."],
+            ["ai", "That's some patience. Did she look pleased with herself?"],
+            ["me", "She pretended not to be. She gets that from her mother."],
+            ["ai", "So the calm side of the family handles the phone now."],
+            ["me", "It does. Sometimes I stand there and think the shop does not need me as much as I need the shop."],
+            ["ai", "That's a big thought for a lunch break. It sounds like it's been sitting with you a while."]
+          ]
+        },
+        {
+          "at": "21:45",
+          "title": "Chess and a sulking rose",
+          "messages": [
+            ["me", "Went to the chess club at the community hall tonight. Lost three games to a college boy who plays with a clock and does not blink."],
+            ["ai", "Oof, a rough evening. Was it your first time there?"],
+            ["me", "Second. I joined last month because Pervaiz said it keeps the mind sharp. My mind, it turns out, is happier with Ghalib than with bishops."],
+            ["ai", "Ghalib would probably agree. The bishops will survive without you."],
+            ["me", "And the yellow rose by the back wall has not one bud. Two seasons now. Every other bush is showing off and that one sits there sulking."],
+            ["ai", "A rose with a grudge. Did it ever flower for you?"],
+            ["me", "Once, the year we planted it. Beautiful, the colour of butter. Then nothing. Nasreen says it is waiting for me to apologise."],
+            ["ai", "Now I really want to know what you did to it."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -10,
+      "mood": 4,
+      "activities": ["walking", "sugar", "garden", "poetry"],
+      "prompts": {
+        "grateful": [
+          "The air finally turning cool",
+          "My father's damask rose",
+          "Nasreen on the roof"
+        ],
+        "great": "Six cuttings in their pots"
+      },
+      "photos": ["books"],
+      "entry": {
+        "by": "ai",
+        "text": "Jumma Mubarak. Fasting sugar was 138 this morning, four points better than yesterday, and I will take it. Gul Khan's was 160 and he blamed a wedding.\n\nAfter Jumma I took six cuttings from the red damask rose, the bush that came from my father's courtyard in Charsadda. They went into small pots with sand and a little honey on the cut end, the way my father always did it. If new leaves come in a few weeks, they have roots. Arham comes tomorrow and I have promised him a job.\n\nAfter Isha we went up to the roof. The air has finally turned. I read Faiz to Nasreen from the copy she gave me when we were engaged. She asked for Mujh se pehli si mohabbat, as always, and said I read it too fast, as always. Thirty-four years of that."
+      },
+      "chats": [
+        {
+          "at": "06:45",
+          "title": "A small win before chai",
+          "messages": [
+            ["me", "Jumma Mubarak. 138 this morning. Four points better than yesterday, and I will take it."],
+            ["ai", "Jumma Mubarak, Faraz. Four points is four points."],
+            ["me", "Gul Khan says his was 160 and he blames the wedding he went to. Pervaiz says nobody asked."],
+            ["ai", "Pervaiz is on form this week."]
+          ]
+        },
+        {
+          "at": "15:20",
+          "title": "Cuttings after Jumma prayers",
+          "messages": [
+            ["me", "After Jumma I took six cuttings from the red damask rose. That bush came from my father's courtyard in Charsadda, so I treat it like an elder."],
+            ["ai", "An elder in the garden. What happens to the cuttings now?"],
+            ["me", "Into small pots with sand and a little honey on the cut end. My father swore by the honey. Science may disagree but I am not arguing with him."],
+            ["ai", "Some things you just do the way your father did. How long before you know if they've taken?"],
+            ["me", "A few weeks. If new leaves come, they have roots. Arham will be here tomorrow and I have promised him a job."],
+            ["ai", "He's going to love having a proper job in the garden."]
+          ]
+        },
+        {
+          "at": "21:50",
+          "title": "Faiz on the roof",
+          "messages": [
+            ["me", "We went up to the roof after Isha. The air has finally turned. I read Faiz to Nasreen from the old copy she gave me when we were engaged."],
+            ["ai", "What a lovely way to end a Friday. Which poem did she ask for?"],
+            ["me", "Mujh se pehli si mohabbat. She always asks for it and always says I read it too fast."],
+            ["ai", "Sounds like a very old and very happy argument."],
+            ["me", "Forty years of it. Thirty-four, she would correct me. She is right, she usually is."],
+            ["ai", "Thirty-four years of the same poem on the same roof. That's something special."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -9,
+      "mood": 4,
+      "activities": ["garden", "grandson", "family"],
+      "prompts": {
+        "good": [
+          "Arham's green watering can",
+          "A pot named Nana",
+          "The new bed is dug"
+        ],
+        "kind": "Nasreen let Arham sleep with soil on his hands"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Kamran dropped Arham at nine sharp, and he came with his own little green watering can. I put him in charge of the cuttings. He named every pot. One is Babar, after his favourite batsman, and one is Nana, which I am choosing to take as an honour.\n\nHe tells me he is going to be a tree in the school play next Friday. No lines. The tree's job is to stand still, which is the one thing he cannot do.\n\nIn the afternoon I dug a new bed by the side wall and moved the big terracotta pot into the morning sun. Nasreen said wait for Kamran. I said Bismillah and lifted it, and my back made a small complaint.\n\nArham fell asleep on the sofa with soil under his nails. He asked if Nana the pot will grow into Nana the tree. Only if he waters it."
+      },
+      "chats": [
+        {
+          "at": "10:15",
+          "title": "Arham reports for duty",
+          "messages": [
+            ["me", "Kamran dropped Arham at nine sharp. He came with his own little green watering can and has been told he is in charge of the cuttings."],
+            ["ai", "A six year old with a watering can and a title. How seriously is he taking it?"],
+            ["me", "Very. He gave each pot a name. One is called Babar, after his favourite batsman. One is called Nana."],
+            ["ai", "Ha, so you're a pot now. That's quite an honour."],
+            ["me", "Also he informs me he is going to be a tree in the school play next Friday. A tree, he says, with great dignity."],
+            ["ai", "Trees are underrated parts. Does he have any lines?"],
+            ["me", "No lines. He says the tree's job is to stand still, which is the one thing he cannot do."],
+            ["ai", "That might be the hardest role in the whole play then."]
+          ]
+        },
+        {
+          "at": "17:30",
+          "title": "Digging the new bed",
+          "messages": [
+            ["me", "Dug a new bed by the side wall for the cuttings, and moved the big terracotta pot so it gets the morning sun. Nasreen said wait for Kamran to help. I said I am fifty-eight, not eighty-five."],
+            ["ai", "A strong argument. How heavy is this pot?"],
+            ["me", "Heavy enough that I said Bismillah before lifting it. It is in its place now. My back made a small complaint on the way."],
+            ["ai", "Here's hoping it stays a small one."]
+          ]
+        },
+        {
+          "at": "22:00",
+          "title": "Tired in a good way",
+          "messages": [
+            ["me", "Arham fell asleep on the sofa with soil still under his nails. Nasreen did not have the heart to wash his hands."],
+            ["ai", "Soil under the nails means the day went well."],
+            ["me", "He asked if Nana the pot will grow into Nana the tree. I said only if he waters it."],
+            ["ai", "That's a good deal for both of you."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -8,
+      "mood": 3,
+      "activities": ["family", "grandson", "rest", "poetry"],
+      "prompts": {
+        "grateful": [
+          "Usman's promotion",
+          "Nasreen tying my shoes",
+          "Arham's missing tooth on the camera"
+        ],
+        "better": "Listening to Nasreen about the pot"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "The small complaint in my back has become a full speech. I could not bend to tie my shoes, so Nasreen tied them and laughed the whole time. No walking club today. Gul Khan phoned to ask if I had died, and I told him not yet, and not from a flowerpot.\n\nUsman called after Asr, morning in Toronto. He has been made senior manager at his firm. I made him say it twice. He had the same face as when he passed his matric. Arham kept pushing in to show his missing tooth.\n\nAfter the call the house was very quiet. Seven years he has been there and I am still not used to it.\n\nAt night Nasreen made me lie flat and asked for Ghalib. I read Hazaron khwahishen aisi slowly, lying down, and she said that was better."
+      },
+      "chats": [
+        {
+          "at": "07:20",
+          "title": "The back has opinions",
+          "messages": [
+            ["me", "The small complaint from yesterday has become a full speech. I could not bend to tie my shoes this morning. Nasreen tied them and laughed the whole time."],
+            ["ai", "Oh no. That pot got its revenge."],
+            ["me", "No walking club today, obviously. Gul Khan phoned to ask if I had died. I told him not yet, and not from a flowerpot."],
+            ["ai", "Good to hear it won't be the flowerpot. How is it when you sit?"],
+            ["me", "Sitting is fine. Standing up is a negotiation."],
+            ["ai", "Sounds like a slow sort of Sunday, then."]
+          ]
+        },
+        {
+          "at": "19:30",
+          "title": "Usman's news from Toronto",
+          "messages": [
+            ["me", "Usman called after Asr, it is morning there. He has been made senior manager at his firm. My son, a senior manager. I made him say it twice."],
+            ["ai", "Mubarak! Twice is exactly the right number of times. How did he sound?"],
+            ["me", "Proud and trying to hide it. Same face as when he passed his matric. Arham kept pushing his face into the camera to show his missing tooth."],
+            ["ai", "The missing tooth was always going to steal the call."],
+            ["me", "After we hung up the house was very quiet. Seven years he has been there. You would think I would be used to it."],
+            ["ai", "I don't think anyone really gets used to that. Missing him and being proud of him can sit together."]
+          ]
+        },
+        {
+          "at": "22:15",
+          "title": "Ghalib from the sofa",
+          "messages": [
+            ["me", "Nasreen made me lie flat and then asked for Ghalib, since I was not going anywhere. A captive audience in reverse."],
+            ["ai", "She knows how to make the most of a sore back. What did you read?"],
+            ["me", "Hazaron khwahishen aisi. I read it slowly this time, lying down, and she said that was better. Perhaps the secret is pain."],
+            ["ai", "Or perhaps the secret is not being able to rush off."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -7,
+      "mood": 2,
+      "activities": ["sugar", "pharmacy", "friends"],
+      "prompts": {
+        "good": [
+          "Sadia and the inspector",
+          "Nasreen's line about the meter",
+          "The cushion behind my back"
+        ]
+      },
+      "entry": {
+        "by": "ai",
+        "text": "I heard Gul Khan's car go past at a quarter to six and stayed in bed, back still stiff. Without the walk the meter was not kind, 151. Nasreen says one bad number is not a verdict.\n\nThe drug inspector came at eleven, unannounced as usual. I was in the back with a cushion, so Sadia dealt with him herself. Every register ready, every question answered, chai offered in exactly the right tone. He left smiling, which I have never seen. I was proud, and something else I cannot name yet. I think she is ready, and I am the one who is not.\n\nTonight the news came that Iqbal Shah has passed away. Pharmacy college together in the eighties, and we took over our fathers' shops in Saddar the same year. Nearly forty years of sending each other customers, and never once did we call it competition. The janaza is tomorrow after Zuhr."
+      },
+      "chats": [
+        {
+          "at": "06:55",
+          "title": "Missing the walk again",
+          "messages": [
+            ["me", "Heard Gul Khan's car go past at a quarter to six and stayed in bed like an old man. Which I suppose I am. Back is still stiff."],
+            ["ai", "Hearing the car go without you must have stung a bit."],
+            ["me", "It did. And without the walk the meter was not kind. 151 this morning."],
+            ["ai", "That's a frustrating one after last week's run of better mornings."],
+            ["me", "Nasreen says one bad number is not a verdict. She has been married to a pharmacist too long."],
+            ["ai", "She has a good line for every occasion."]
+          ]
+        },
+        {
+          "at": "14:10",
+          "title": "Sadia and the inspector",
+          "messages": [
+            ["me", "The drug inspector came at eleven, unannounced as usual. I was in the back with a cushion behind me, so Sadia dealt with him herself."],
+            ["ai", "Oh, that's a test. How did it go?"],
+            ["me", "Better than when I do it. She had every register ready, answered every question, even offered him chai in exactly the right tone. He left smiling. I have never seen him smile."],
+            ["ai", "A smiling inspector is a rare sight. You must have been proud watching that."],
+            ["me", "Proud, yes. And something else I cannot name yet. I think she is ready, and I am the one who is not."],
+            ["ai", "That's an honest thing to notice about yourself. The something else can take a while to name."]
+          ]
+        },
+        {
+          "at": "22:30",
+          "title": "Sad news about Iqbal",
+          "messages": [
+            ["me", "Bad news tonight. Iqbal Shah has passed away. We were at pharmacy college together in the eighties and took over our fathers' shops in Saddar the same year. The janaza is tomorrow after Zuhr."],
+            ["ai", "Inna lillahi wa inna ilayhi raji'un. I'm so sorry, Faraz. Thirty years side by side is a long friendship."],
+            ["me", "Longer. Forty, nearly. He used to send customers to me when he ran out of insulin and I did the same. We never once called it competition."],
+            ["ai", "That's a rare kind of friendship between two shops."],
+            ["me", "It was. I will go to the janaza with Gul Khan. I do not think I will sleep much."],
+            ["ai", "I'm here if you want to talk later tonight."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -6,
+      "mood": 1,
+      "activities": ["funeral", "friends", "family", "poetry"],
+      "prompts": {
+        "grateful": [
+          "Gul Khan driving me to the janaza",
+          "Nasreen",
+          "Forty years of Iqbal"
+        ]
+      },
+      "entry": {
+        "by": "user",
+        "text": "Did not walk again today. After Fajr I sat on the roof and found Iqbal's last message on my phone, a bad joke about paracetamol from last week. I never replied. I would give a lot to tell him it was a bad joke.\n\nThe janaza was after Zuhr. Half of Saddar came. His son asked me to help with the shop accounts for a few months, because nobody knows where anything is. Iqbal worked until the week he fell ill and never took a holiday. Standing at the grave I thought, that will be me if I am not careful. Nasreen and I have not been to Swat since Sadia's wedding. Iqbal always said next year.\n\nAt night I read one couplet of Ghalib and closed the book. Iqbal knew it by heart."
+      },
+      "chats": [
+        {
+          "at": "07:30",
+          "title": "Before the janaza",
+          "messages": [
+            ["me", "Did not walk today either. I sat on the roof after Fajr and looked at Iqbal's last message on my phone. He sent me a joke about paracetamol last week and I never replied."],
+            ["ai", "That's a hard thing to find this morning. I'm sorry."],
+            ["me", "It was a bad joke. I would give a lot to tell him so."],
+            ["ai", "It sounds like the kind of teasing the two of you were good at."]
+          ]
+        },
+        {
+          "at": "16:40",
+          "title": "After the janaza",
+          "messages": [
+            ["me", "Back from the graveyard. Half of Saddar was there. His son asked me to help him with the shop accounts for a few months, he does not know where anything is."],
+            ["ai", "That's a lot of trust to be handed on a day like this."],
+            ["me", "Iqbal worked until the week he fell ill. Never took a holiday. Nobody knew where the accounts were but him. I stood at the grave and thought, that will be me if I am not careful."],
+            ["ai", "That's a heavy thought to carry home from a graveyard."],
+            ["me", "Nasreen and I have not been to Swat since Sadia's wedding. Iqbal always said next year. Next year never came for him."],
+            ["ai", "Next year has a way of slipping by. I'm sorry today brought all of it up at once."]
+          ]
+        },
+        {
+          "at": "22:10",
+          "title": "One couplet tonight",
+          "messages": [
+            ["me", "Nasreen asked if I wanted to read tonight. I read one couplet of Ghalib and closed the book. Maut ka ek din mu'ayyan hai, neend kyun raat bhar nahin aati."],
+            ["ai", "That one fits tonight almost too well."],
+            ["me", "Iqbal knew it by heart. He would say it whenever the shop was quiet at night. Goodnight, Lifelog."],
+            ["ai", "Goodnight, Faraz. I'm sorry about your friend."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -5,
+      "mood": 3,
+      "activities": ["walking", "sugar", "friends", "pharmacy"],
+      "prompts": {
+        "grateful": [
+          "My back letting me bend",
+          "Gul Khan and Pervaiz walking slowly",
+          "Sadia's computer"
+        ],
+        "better": "Thanking Sadia sooner"
+      },
+      "photos": ["park"],
+      "entry": {
+        "by": "ai",
+        "text": "Iqbal would have told me to stop moping, so I went to the walking club. My back let me bend and I tied my own shoes. Only three rounds instead of four, and Gul Khan and Pervaiz walked slowly for me without saying so. Pervaiz kept quiet for one round, out of respect for Iqbal, then went back to the son-in-law's car. Fasting sugar was 139, back where it was before my back gave out.\n\nAt lunch I went to Iqbal's shop with his son. The ledgers go back thirty years, all in Iqbal's handwriting, nothing on a computer. His son is an engineer and looks at them like Greek. We will go one month at a time.\n\nI thanked Sadia today for keeping our accounts on the computer. She asked if I had a fever. Tomorrow evening, Pakistan at Gul Khan's."
+      },
+      "chats": [
+        {
+          "at": "05:50",
+          "title": "Checking in after yesterday",
+          "started_by": "ai",
+          "kind": "quiet",
+          "reason": "He wrote very little after Iqbal Shah's funeral and said goodnight early.",
+          "messages": [
+            ["ai", "Morning, Faraz. Yesterday was a heavy day. How are you holding up?"],
+            ["me", "Walaikum Assalam. Better than I expected. The back let me bend this morning, so I am going to the walking club. Iqbal would have told me to stop moping."],
+            ["ai", "Good to hear the back is easing. Iqbal sounds like a voice worth listening to."],
+            ["me", "He was. Loud, too. Right, my shoes are on, by myself this time."],
+            ["ai", "By yourself! Nasreen will be almost disappointed."]
+          ]
+        },
+        {
+          "at": "07:05",
+          "title": "First walk back",
+          "messages": [
+            ["me", "Back from the park. Only three rounds instead of four, but I was there. Gul Khan and Pervaiz walked slowly for me without saying they were walking slowly."],
+            ["ai", "That's what good friends do. Did Pervaiz manage to stay quiet?"],
+            ["me", "For one round, out of respect for Iqbal. Then the son-in-law's car came back. It has a scratch now, apparently a great tragedy."],
+            ["ai", "Ha, the car saga lives on. One quiet round from Pervaiz is a real tribute."],
+            ["me", "Fasting sugar was 139. Back where it was before the bad back. And Gul Khan says tomorrow evening Pakistan play, and I am to come to his house and watch."],
+            ["ai", "Good news all round this morning. Are you going?"],
+            ["me", "Of course. His wife makes pakoras for every match. I will have to be a man of great discipline."],
+            ["ai", "Great discipline in front of pakoras. That will be the real match."]
+          ]
+        },
+        {
+          "at": "13:50",
+          "title": "Iqbal's shop accounts",
+          "messages": [
+            ["me", "Went to Iqbal's shop at lunch to look at his books with his son. The ledgers go back thirty years, all in his handwriting, and not one thing on a computer."],
+            ["ai", "Seeing his handwriting on every page must have been hard."],
+            ["me", "It was. His son is a good boy but he is an engineer, he looks at the ledgers like they are in Greek. I told him we will go through one month at a time."],
+            ["ai", "He's lucky to have you sitting next to him for that."],
+            ["me", "Sadia keeps our accounts on the computer. I complained for two years. Today I thanked her, and she asked if I had a fever."],
+            ["ai", "Ha. Quite a turnaround after two years of complaining."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -4,
+      "mood": 5,
+      "activities": ["walking", "friends", "cricket"],
+      "prompts": {
+        "great": "Pakistan won in the last over",
+        "good": [
+          "Four rounds again",
+          "Gul Khan knocking over the chai",
+          "Only two pakoras"
+        ]
+      },
+      "photos": ["food"],
+      "entry": {
+        "by": "ai",
+        "text": "Four rounds this morning and the back behaved. Pervaiz said I walk like a man who has been told about pakoras. Tonight was chess club as well, but I decided the bishops could wait. The college boy with the clock will have to beat someone else.\n\nPakistan won in the last over at Gul Khan's house. Four needed off three balls and the boy hit it over long on. Gul Khan stood up so fast he knocked over the chai, and his wife forgave him only because we won. I have not shouted like that since 1992, when it was my father and Iqbal and me round a small radio in my father's shop. I thought of Iqbal tonight. He would have shouted louder than all of us.\n\nI ate only two pakoras. Gul Khan's wife counted."
+      },
+      "chats": [
+        {
+          "at": "06:50",
+          "title": "Four rounds again",
+          "messages": [
+            ["me", "Four rounds today. The back is behaving. Pervaiz says I walk like a man who has been told about pakoras."],
+            ["ai", "Pervaiz isn't wrong, by the sound of it. Four rounds again feels like you're properly back."],
+            ["me", "Tonight is chess club as well. I have decided the bishops can wait. Is that terrible?"],
+            ["ai", "Not terrible at all. Pakistan at Gul Khan's sounds like the better evening."],
+            ["me", "That is what I told myself. The college boy with the clock will have to beat someone else."],
+            ["ai", "He'll manage, I'm sure."]
+          ]
+        },
+        {
+          "at": "22:50",
+          "title": "Pakistan won in the last over",
+          "messages": [
+            ["me", "Pakistan won! Last over, four needed off three balls, and the boy hit it over long on. Gul Khan stood up so fast he knocked over the chai."],
+            ["ai", "What a finish! Did the chai survive at all?"],
+            ["me", "No. His wife was not pleased, but she forgave him because we won. I have not shouted like that since 1992."],
+            ["ai", "That's saying something. Who were you shouting with back then?"],
+            ["me", "My father and Iqbal, in my father's shop, round a small radio. I thought of Iqbal tonight. He would have shouted louder than all of us."],
+            ["ai", "Sounds like he was there in his own way. I'm glad you had Gul Khan beside you tonight."],
+            ["me", "And I ate only two pakoras. Two. Gul Khan's wife counted. Please write it down somewhere official."],
+            ["ai", "Officially noted. Two pakoras on a night like that is heroic."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -3,
+      "mood": 5,
+      "activities": ["grandson", "family", "pharmacy"],
+      "prompts": {
+        "grateful": [
+          "Arham the tree",
+          "Sadia's paper leaves",
+          "Nasreen beside me in the front row"
+        ],
+        "great": "The most cheerful tree"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Jumma Mubarak. Arham's school play was at nine in the school hall. Sadia made his tree costume from a brown kurta and paper leaves, and he slept in it. He stood still for almost the whole play with his arms up like branches, then saw me in the front row and waved one branch. The whole hall laughed. He bowed afterwards, though the tree had no bow in the script. Sadia cried, Nasreen cried, and I had something in my eye. His teacher said he was the most cheerful tree she has ever had.\n\nSadia took the afternoon off, so I ran the shop alone for the first time in months. By five my feet were complaining. Every second customer asked where Sadia baji was. The regulars have made up their minds. I think I have too, almost. I have not said it out loud yet."
+      },
+      "chats": [
+        {
+          "at": "06:40",
+          "title": "Arham's big day",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "Last Saturday he said Arham would play a tree in the school play on Friday.",
+          "messages": [
+            ["ai", "Morning, Faraz. Is today the day Arham becomes a tree?"],
+            ["me", "Jumma Mubarak. Yes! Nine o'clock in the school hall. Sadia has made him a costume out of a brown kurta and paper leaves. He slept in it."],
+            ["ai", "Jumma Mubarak. Sleeping in the costume is serious commitment."],
+            ["me", "He wants me in the front row so he can see me. I have told him trees are not supposed to wave."],
+            ["ai", "I have a feeling the tree might wave anyway."]
+          ]
+        },
+        {
+          "at": "11:20",
+          "title": "The tree performed beautifully",
+          "messages": [
+            ["me", "Back at the shop. Arham was magnificent. He stood still for almost the whole play, arms up like branches. Then he saw me and waved one branch. The whole hall laughed."],
+            ["ai", "Ha, I knew it. Did he mind everyone laughing?"],
+            ["me", "He was delighted. He bowed afterwards, even though the tree did not have a bow in the script. Sadia cried. Nasreen cried. I had something in my eye."],
+            ["ai", "Completely understandable at a tree's first performance."],
+            ["me", "His teacher told Sadia he was the most cheerful tree she has ever had. I intend to have that framed."],
+            ["ai", "That deserves a frame. Most cheerful tree is a real title."]
+          ]
+        },
+        {
+          "at": "21:30",
+          "title": "Running the shop alone",
+          "messages": [
+            ["me", "Sadia took the afternoon off after the play, so I ran the shop alone for the first time in months. By five my feet were complaining and I was missing her in the practical sense."],
+            ["ai", "Missing her in the practical sense is a very pharmacist way to put it. Was it busy?"],
+            ["me", "Very. And every second customer asked, where is Sadia baji? Not one of them asked after me when I was at the funeral on Tuesday."],
+            ["ai", "Ha. Sounds like the regulars have already made up their minds."],
+            ["me", "They have. I think I have too, almost. I have not said it out loud to anyone yet."],
+            ["ai", "That's a big almost. I'm here whenever you want to say it out loud."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -2,
+      "mood": 4,
+      "activities": ["walking", "sugar", "garden", "grandson"],
+      "prompts": {
+        "good": [
+          "131 on the meter",
+          "Two cuttings with new leaves",
+          "A bud on the yellow rose"
+        ],
+        "kind": "Arham telling the pot it should be proud"
+      },
+      "entry": {
+        "by": "ai",
+        "text": "Fasting sugar was 131 this morning, the lowest in a long time. I showed the meter round the park like a report card. Gul Khan shook my hand. Pervaiz announced that his son-in-law's car has been sold at a loss, and said he feels the same joy as me.\n\nTwo of the damask cuttings have tiny new leaves, Babar and Nana of all of them. Then the real news: the yellow rose by the back wall has a bud, the size of a chickpea, after two seasons of sulking. I said sorry to it quietly. Nasreen heard and will never let me forget it.\n\nKamran dropped Arham at four. He went straight to the cuttings and told Nana the pot it was doing very well and should be proud. Then he watered the yellow rose bud, to help it."
+      },
+      "chats": [
+        {
+          "at": "06:55",
+          "title": "A report card morning",
+          "messages": [
+            ["me", "Fasting sugar 131. Lowest in a long time. I showed the meter to Gul Khan and Pervaiz like a report card."],
+            ["ai", "A lovely number to carry round the park. What did they say?"],
+            ["me", "Gul Khan shook my hand. Pervaiz said his son-in-law's car has now been sold, at a loss, and he feels the same joy as me."],
+            ["ai", "So the car saga is finally over. Two good results in one morning."]
+          ]
+        },
+        {
+          "at": "09:30",
+          "title": "News from the cuttings",
+          "started_by": "ai",
+          "kind": "decay_check",
+          "reason": "He has not mentioned the rose cuttings since he and Arham potted and named them last Saturday.",
+          "messages": [
+            ["ai", "Morning, Faraz. How are the damask cuttings getting on?"],
+            ["me", "Funny you should ask. I went out with my chai just now and two of them have tiny new leaves. Babar and Nana, of all of them."],
+            ["ai", "Arham is going to be thrilled."],
+            ["me", "And there is more news. The yellow rose by the back wall has a bud. One bud, the size of a chickpea, after two seasons of sulking."],
+            ["ai", "After all that sulking! Have you two made up?"],
+            ["me", "I said sorry to it, quietly, so the neighbours would not hear. Nasreen heard. She says she will never let me forget it."],
+            ["ai", "That apology may go down in family history."]
+          ]
+        },
+        {
+          "at": "17:45",
+          "title": "Arham inspects the garden",
+          "messages": [
+            ["me", "Kamran dropped Arham at four. He went straight to the cuttings and spoke to each one. He told Nana the pot that it was doing very well and should be proud."],
+            ["ai", "That's lovely. He's really taken the job to heart."],
+            ["me", "He wanted to water the yellow rose bud as well, to help it. I let him. I am not going to argue with a gardener who stood still for a whole play."],
+            ["ai", "He's earned his seniority. I hope that bud does him proud."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": -1,
+      "mood": 4,
+      "activities": ["family", "grandson", "poetry"],
+      "prompts": {
+        "grateful": [
+          "Usman's window on the lake",
+          "The goat that looks like Pervaiz",
+          "Nasreen saying about time"
+        ],
+        "better": "Telling Nasreen sooner"
+      },
+      "photos": ["sky"],
+      "entry": {
+        "by": "user",
+        "text": "Arham and I made a sign for the garden this morning. Nana and Arham's Garden, No Entry for Goats. We have no goats. He did the letters and I did the spelling. His goat looks like Pervaiz.\n\nUsman called in the evening and showed us his new office, with a window on a lake. He cannot come home this winter now, maybe in spring. Nasreen smiled until the call ended and then stayed in the kitchen a long time. Arham told him about being a tree and Usman laughed so much he put the phone down.\n\nAfter Isha I took Nasreen up to the roof and read Faiz to her, slowly. Then I told her I want to hand the pharmacy to Sadia from the new year. She said, about time, Faraz Ali Khan. I tell Sadia tomorrow."
+      },
+      "chats": [
+        {
+          "at": "11:15",
+          "title": "A sign for the garden",
+          "messages": [
+            ["me", "Arham and I made a sign for the garden this morning. It says, Nana and Arham's Garden, No Entry for Goats. We do not have goats."],
+            ["ai", "Ha. Better to be prepared, though. Who did the lettering?"],
+            ["me", "He did the letters, I did the spelling. The goat is drawn by him and looks exactly like Pervaiz, but I will not be telling Pervaiz."],
+            ["ai", "Some secrets are worth keeping."]
+          ]
+        },
+        {
+          "at": "18:40",
+          "title": "Usman's new office",
+          "messages": [
+            ["me", "Usman called this evening and showed us his new office on the phone. It has a window looking at a lake. He has a window and he is thirty-one. I got a window at fifty, and it looked at a tyre shop."],
+            ["ai", "Ha, the tyre shop view has its own charm. How did Usman seem?"],
+            ["me", "Happy, busy, tired. He said he cannot come home this winter now, maybe in spring. Nasreen kept smiling until we hung up, then went to the kitchen for a long time."],
+            ["ai", "That's a hard bit of news tucked inside a happy call."],
+            ["me", "Arham told him about being a tree. Usman laughed so much he had to put the phone down. That part was good."],
+            ["ai", "A laughing uncle across the world is a good part to hold on to."]
+          ]
+        },
+        {
+          "at": "22:20",
+          "title": "On the roof with Nasreen",
+          "messages": [
+            ["me", "Took Nasreen up to the roof after Isha with a shawl and the Faiz. I read Mujh se pehli si mohabbat, slowly, the way she likes. Then I told her what I have been thinking all week."],
+            ["ai", "That sounds like a big moment. What did you tell her?"],
+            ["me", "That I want to hand the pharmacy to Sadia. Not when I am gone like poor Iqbal, but now, from the new year, while I can still enjoy watching her do it."],
+            ["ai", "That's a lot to finally say out loud. How did Nasreen take it?"],
+            ["me", "She said, about time, Faraz Ali Khan. She uses my full name only when she has been right for years. Then she asked if this means Swat in spring."],
+            ["ai", "Sounds like she's had the bags half packed for a while."],
+            ["me", "I will tell Sadia tomorrow after closing. My heart is beating like before my final exams in 1990."],
+            ["ai", "That's a good kind of nervous, I think."]
+          ]
+        }
+      ]
+    },
+    {
+      "offset": 0,
+      "mood": 5,
+      "activities": ["walking", "sugar", "pharmacy", "family"],
+      "prompts": {
+        "grateful": [
+          "126 on the meter",
+          "Nasreen on the stool by the window",
+          "Sadia crying and laughing at once"
+        ],
+        "great": "Telling Sadia"
+      },
+      "photos": ["desk"],
+      "entry": {
+        "by": "ai",
+        "text": "Fasting sugar was 126 this morning, a number I have not seen since before Arham was born. Gul Khan says it is the pakora discipline. Pervaiz has run out of son-in-law stories, so we walked four rounds in silence like monks.\n\nAfter closing, with Nasreen sitting on the stool by the window so I could not run away, I told Sadia that from the new year the pharmacy is hers to run, and I will come in mornings if she will have me. She cried, then laughed, then asked if she can finally throw out the old ledger cabinet. I said yes before I knew I would. She has wanted to ask for years but did not want me to feel pushed out. We were both waiting for the other one.\n\nWe closed the shutter together. Nasreen took a photo of my desk, the last day it is only mine. Alhamdulillah."
+      },
+      "chats": [
+        {
+          "at": "05:40",
+          "title": "Talking to Sadia today",
+          "started_by": "ai",
+          "kind": "follow_up",
+          "reason": "Last night he said he would tell Sadia about handing over the pharmacy after closing on Monday.",
+          "messages": [
+            ["ai", "Morning, Faraz. Is today the day you talk to Sadia?"],
+            ["me", "Assalam o Alaikum. Today is the day, Inshallah. After closing, when the shop is quiet. I have been rehearsing since Fajr."],
+            ["ai", "Rehearsing since Fajr sounds about right for something this big."],
+            ["me", "Nasreen says I should not rehearse, I should just say it. She is coming to the shop at closing so I cannot run away."],
+            ["ai", "Clever woman. I'll be thinking of you this evening."]
+          ]
+        },
+        {
+          "at": "07:05",
+          "title": "126 on the meter",
+          "messages": [
+            ["me", "126 this morning. I have not seen that number since before Arham was born. Gul Khan says it is the pakora discipline."],
+            ["ai", "A long way from that 142 a couple of weeks back. Gul Khan may be onto something."],
+            ["me", "Pervaiz was quiet the whole walk. I asked if he was unwell. He said, no, I have run out of son-in-law stories. We walked four rounds in silence like monks."],
+            ["ai", "Pervaiz without a story. Now that is a first."]
+          ]
+        },
+        {
+          "at": "21:40",
+          "title": "I said it to Sadia",
+          "messages": [
+            ["me", "I said it. After closing, with Nasreen sitting on the stool by the window. I told her, beta, from the new year the pharmacy is yours to run, and I will come in mornings if you will have me."],
+            ["ai", "You said it! How did she take it?"],
+            ["me", "She cried, then laughed, then asked if she can finally throw out the old ledger cabinet. I said yes. I did not know I would say yes until I said it."],
+            ["ai", "Ha. That cabinet must have been on her list for a long time."],
+            ["me", "She said she has wanted to ask for years but did not want me to feel pushed out. All this time we were both waiting for the other one."],
+            ["ai", "All those years of polite waiting, and now it's done."],
+            ["me", "We closed the shutter together. Nasreen took a photo of my desk, the last day it is only mine, she says. Alhamdulillah. A good day."],
+            ["ai", "Alhamdulillah. It really sounds like one, Faraz."]
+          ]
+        }
+      ]
+    }
+  ],
+  "notifications": [
+    {
+      "offset": -7,
+      "at": "08:30",
+      "kind": "follow_up",
+      "question": "How is the back this morning?",
+      "reason": "On Sunday he said his back had seized up after lifting the big terracotta pot.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -1,
+      "at": "12:30",
+      "kind": "decay_check",
+      "interest": "chess club",
+      "question": "Are the Thursday chess evenings still on, or have Ghalib and cricket won?",
+      "reason": "He last mentioned the chess club on Thursday, when he skipped it for the cricket at Gul Khan's.",
+      "status": "dismissed"
+    },
+    {
+      "offset": -1,
+      "at": "22:50",
+      "kind": "follow_up",
+      "question": "Has the yellow rose bud opened any further?",
+      "reason": "On Saturday he found the first bud in two seasons on the stubborn yellow rose.",
+      "status": "pending"
+    },
+    {
+      "offset": 0,
+      "at": "22:20",
+      "kind": "follow_up",
+      "question": "Will you tell Usman about the pharmacy on Sunday's call?",
+      "reason": "Tonight he told Sadia she will run the pharmacy from the new year, and Usman calls on Sundays.",
+      "status": "pending"
+    }
+  ],
+  "reflections": [
+    {
+      "weeks_ago": 1,
+      "content": {
+        "summary": "A week that began with a stiff back, a 151 on the meter and the loss of Iqbal Shah, and ended on the roof with Nasreen, where you finally said out loud that the pharmacy should go to Sadia.",
+        "themes": [
+          "Losing Iqbal",
+          "Getting back to the walking club",
+          "Sadia stepping up at the pharmacy",
+          "Arham the tree",
+          "The garden waking up"
+        ],
+        "mood": "You were low on Monday and lowest on Tuesday, the day of the janaza, then climbed back with the walking club and peaked on Thursday and Friday with the cricket and Arham's play.",
+        "wins": [
+          "Your fasting sugar came down from 151 on Monday to 131 on Saturday",
+          "Pakistan won in the last over and you ate only two pakoras",
+          "The yellow rose finally has a bud",
+          "You told Nasreen you want to hand the pharmacy to Sadia"
+        ],
+        "carry_forward": [
+          "Tell Sadia, as you promised Nasreen",
+          "Keep going through Iqbal's ledgers with his son, one month at a time",
+          "Swat in spring"
+        ]
+      }
+    }
+  ]
+}
