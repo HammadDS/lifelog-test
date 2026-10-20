@@ -520,14 +520,40 @@ def test_passcode_lock(api):
     assert api.get("/me").status_code == 200
 
 
-def test_passcode_pauses_after_five_misses(api):
+def test_passcode_pauses_grow_then_only_the_account_password_helps(api):
     api.put("/me/pin", json={"pin": "2468"})
-    for _ in range(5):
-        assert api.post("/unlock", json={"pin": "0000"}).status_code == 403
+
+    def five_misses():
+        for _ in range(5):
+            assert api.post("/unlock", json={"pin": "0000"}).status_code == 403
+
+    def wait_out() -> timedelta:
+        with Session.begin() as s:  # skip the pause, but say how long it was
+            lock = s.get(Lock, user_id(api))
+            pause, lock.blocked_until = lock.blocked_until - now(), now() - timedelta(seconds=1)
+        return pause
+
+    five_misses()
     assert api.post("/unlock", json={"pin": "2468"}).status_code == 429  # even the right one waits
-    with Session.begin() as s:
-        s.get(Lock, user_id(api)).blocked_until = now() - timedelta(seconds=1)
-    assert api.post("/unlock", json={"pin": "2468"}).status_code == 200
+    first = wait_out()
+    five_misses()
+    assert wait_out() > first  # each pause is longer than the last
+    five_misses()
+    wait_out()
+    refused = api.post("/unlock", json={"pin": "2468"})  # 15 guesses in all: no more, not even after a wait
+    assert refused.status_code == 429 and "account password" in refused.json()["detail"]
+    assert api.post("/me/pin/reset", json={"password": PASSWORD}).status_code == 204
+    assert api.get("/me").status_code == 200
+
+
+def test_changing_or_turning_off_the_passcode_counts_misses_too(api):
+    h = {"x-unlock": api.put("/me/pin", json={"pin": "2468"}).json()["unlock"]}
+    for guess in ["0000", "1111", "2222"]:
+        assert api.put("/me/pin", json={"pin": "1357", "current": guess}, headers=h).status_code == 403
+    for guess in ["3333", "4444"]:
+        assert api.post("/me/pin/disable", json={"pin": guess}, headers=h).status_code == 403
+    assert api.put("/me/pin", json={"pin": "1357", "current": "2468"}, headers=h).status_code == 429
+    assert api.post("/me/pin/disable", json={"pin": "2468"}, headers=h).status_code == 429
 
 
 def test_locked_journal_hides_everything(api):

@@ -10,7 +10,7 @@ import secrets
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NoReturn
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
@@ -34,7 +34,8 @@ HISTORY = 20  # messages sent to the model; older context lives in the profile
 MOODS = {1: "rough", 2: "low", 3: "okay", 4: "good", 5: "great"}
 DEFAULT_ACTIVITIES = ["work", "exercise", "friends", "family", "reading", "outdoors", "rest", "learning"]
 UNLOCK_FOR = timedelta(hours=12)  # an unlocked session lasts this long at most
-MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause
+MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause; each pause doubles
+PIN_ROUNDS = 3  # rounds of MAX_TRIES misses, then only the account password helps (POST /me/pin/reset)
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTOS_PER_DAY = 6
 PHOTO_SPACE = 1024**3  # per account, counted after re-encoding (about 3,000 photos)
@@ -572,24 +573,28 @@ def write_reflection(week: date, user_id: int = Depends(current_user)):
 def set_pin(body: PinIn, user_id: int = Depends(current_user)):
     """Turn the passcode on, or change it (needs the current one). Returns an unlock token for this session."""
     with Session.begin() as s:
-        lock = s.get(Lock, user_id)
-        if lock and not (body.current and _pin_ok(body.current, lock.pin_hash)):
-            raise HTTPException(403, "The current passcode is wrong")
-        if lock is None:
-            lock = Lock(user_id=user_id, pin_hash="")
-            s.add(lock)
-        lock.pin_hash, lock.failures, lock.blocked_until = _pin_hash(body.pin), 0, None
-        return {"unlock": _start_unlock(lock)}
+        lock = s.get(Lock, user_id, with_for_update=True)
+        outcome = _try_pin(lock, body.current or "") if lock else "ok"
+        if outcome == "ok":
+            if lock is None:
+                lock = Lock(user_id=user_id, pin_hash="")
+                s.add(lock)
+            lock.pin_hash, lock.failures, lock.blocked_until = _pin_hash(body.pin), 0, None
+            return {"unlock": _start_unlock(lock)}
+    _refuse_pin(outcome)
 
 
 @app.post("/me/pin/disable", status_code=204)
 def disable_pin(body: UnlockIn, user_id: int = Depends(current_user)):
     with Session.begin() as s:
-        lock = s.get(Lock, user_id)
-        if lock is not None and not _pin_ok(body.pin, lock.pin_hash):
-            raise HTTPException(403, "That passcode is wrong")
-        if lock is not None:
+        lock = s.get(Lock, user_id, with_for_update=True)
+        if lock is None:
+            return
+        outcome = _try_pin(lock, body.pin)
+        if outcome == "ok":
             s.delete(lock)
+            return
+    _refuse_pin(outcome)
 
 
 @app.post("/unlock")
@@ -598,20 +603,10 @@ def unlock(body: UnlockIn, user_id: int = Depends(any_user)):
         lock = s.get(Lock, user_id, with_for_update=True)
         if lock is None:
             return {"unlock": None}  # nothing to unlock
-        if lock.blocked_until and lock.blocked_until > now():
-            outcome = "blocked"
-        elif _pin_ok(body.pin, lock.pin_hash):
-            lock.failures = 0
+        outcome = _try_pin(lock, body.pin)
+        if outcome == "ok":
             return {"unlock": _start_unlock(lock)}
-        else:
-            # Count the miss and commit it before answering, so retries can't skip the pause.
-            lock.failures += 1
-            if lock.failures >= MAX_TRIES:
-                lock.failures, lock.blocked_until = 0, now() + BLOCK_FOR
-            outcome = "wrong"
-    if outcome == "blocked":
-        raise HTTPException(429, "Too many tries. Wait a few minutes.")
-    raise HTTPException(403, "That passcode is wrong")
+    _refuse_pin(outcome)
 
 
 @app.post("/me/pin/reset", status_code=204)
@@ -772,6 +767,30 @@ def _pin_hash(pin: str, salt: bytes | None = None) -> str:
 def _pin_ok(pin: str, stored: str) -> bool:
     salt = stored.split("$")[0]
     return hmac.compare_digest(_pin_hash(pin, bytes.fromhex(salt)), stored)
+
+
+def _try_pin(lock: Lock, pin: str) -> str:
+    """"ok", "wrong", "paused" or "password". Counts the miss on the row (loaded FOR UPDATE); callers commit it before
+    answering, so retries can't skip a pause. Unlocking, changing and turning off the passcode all count."""
+    if lock.failures >= MAX_TRIES * PIN_ROUNDS:
+        return "password"
+    if lock.blocked_until and lock.blocked_until > now():
+        return "paused"
+    if _pin_ok(pin, lock.pin_hash):
+        lock.failures = 0
+        return "ok"
+    lock.failures += 1
+    if lock.failures % MAX_TRIES == 0:
+        lock.blocked_until = now() + BLOCK_FOR * 2 ** (lock.failures // MAX_TRIES - 1)
+    return "wrong"
+
+
+def _refuse_pin(outcome: str) -> NoReturn:
+    if outcome == "password":
+        raise HTTPException(429, "Too many wrong passcodes. Use your account password to remove it.")
+    if outcome == "paused":
+        raise HTTPException(429, "Too many tries. Wait a few minutes, then try again.")
+    raise HTTPException(403, "That passcode is wrong")
 
 
 def _start_unlock(lock: Lock) -> str:
