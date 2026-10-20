@@ -7,8 +7,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,
 
 from app.config import DATABASE_URL
 
-# pool_pre_ping drops dead connections after a database restart; statement_timeout stops runaway queries.
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=20,
+# pool_pre_ping drops dead connections after a database restart; statement_timeout stops runaway queries;
+# hide_parameters keeps query values (journal text, emails, password hashes) out of error messages and so the logs.
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=20, hide_parameters=True,
                        connect_args={"options": "-c statement_timeout=15000"})
 Session = sessionmaker(engine, expire_on_commit=False)
 

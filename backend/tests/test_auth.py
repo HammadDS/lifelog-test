@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import subprocess
@@ -9,7 +10,8 @@ from types import SimpleNamespace
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 
 from app import auth, config, main, security
 from app.db import AuthSession, Lock, Session, now
@@ -298,6 +300,16 @@ def test_rate_limiter_forgets_keys_once_their_window_has_passed(monkeypatch):
     clock[0] += 61
     limits.check("ip:10.1.1.1", 600, 60)  # the first check a minute later clears out the expired ones
     assert set(limits._hits) == {"signup:10.9.9.9", "ip:10.1.1.1"}  # the hour-long window still counts
+
+
+def test_logs_leave_out_query_values_and_search_words():
+    with pytest.raises(DBAPIError) as failed, Session() as s:
+        s.execute(text("SELECT 1 / 0 WHERE :entry <> ''"), {"entry": "a line from my journal"})
+    assert "a line from my journal" not in str(failed.value)  # the error (and so the log) has the SQL, not the values
+    line = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                             ("10.0.0.1:5000", "GET", "/search?q=my+secret", "1.1", 200), None)
+    assert logging.getLogger("uvicorn.access").filter(line)
+    assert line.getMessage() == '10.0.0.1:5000 - "GET /search HTTP/1.1" 200'
 
 
 def test_unexpected_errors_are_generic_and_carry_a_request_id(fake_llm, monkeypatch):

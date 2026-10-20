@@ -29,6 +29,16 @@ from app.security import digest, limiter
 
 log = logging.getLogger("uvicorn.error")  # shows up in the server log next to uvicorn's own lines
 
+
+def _without_query(record: logging.LogRecord) -> bool:
+    """uvicorn's access log line, minus the query string: ?q= on /search is words from someone's journal."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(a.split("?", 1)[0] if isinstance(a, str) and a.startswith("/") else a for a in record.args)
+    return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_without_query)
+
 DAILY_LIMIT = 200
 HISTORY = 20  # messages sent to the model; older context lives in the profile
 MOODS = {1: "rough", 2: "low", 3: "okay", 4: "good", 5: "great"}
