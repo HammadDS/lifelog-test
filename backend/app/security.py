@@ -40,13 +40,19 @@ def password_problem(password: str, email: str = "") -> str | None:
     return None
 
 
+# argon2 takes 64 MiB a hash: a burst of sign-ins on every worker thread at once could run the box out of memory.
+_hashing = threading.BoundedSemaphore(4)
+
+
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hashing:
+        return _hasher.hash(password)
 
 
 def check_password(password: str, stored: str | None) -> bool:
     try:
-        return _hasher.verify(stored or _DUMMY_HASH, password) and stored is not None
+        with _hashing:
+            return _hasher.verify(stored or _DUMMY_HASH, password) and stored is not None
     except (VerificationError, InvalidHashError):
         return False
 

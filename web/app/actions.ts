@@ -318,6 +318,7 @@ export async function transcribe(form: FormData): Promise<Result<{ text: string 
     });
     if (res.ok) return { ok: true, text: ((await res.json()) as { text: string }).text };
     if (res.status === 429) return { ok: false, error: "That's a lot of voice notes. Wait a minute and try again." };
+    if (res.status === 503) return { ok: false, error: "Lifelog is busy with other voice notes. Try again in a moment." };
     return { ok: false, error: "Couldn't make out that voice note. Try again." };
   });
 }

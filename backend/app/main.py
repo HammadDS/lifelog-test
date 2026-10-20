@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import calendar
 import hashlib
@@ -7,12 +8,15 @@ import logging
 import os
 import re
 import secrets
+import threading
 import uuid
 from collections import Counter
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import anyio
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
@@ -37,12 +41,25 @@ MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTOS_PER_DAY = 6
 MAX_VOICE_BYTES = 5 * 1024 * 1024
+WHISPER = threading.BoundedSemaphore(2)  # voice notes transcribing at once; each keeps several CPU cores busy
+THREADS = 100  # worker threads for sync endpoints (AnyIO's default is 40)
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Sync endpoints share one thread pool, and a model call (60 s timeout, see llm.py) holds a thread while it waits,
+    # so 40 slow calls used to stall sign-in too. Waiting threads are cheap; CPU-heavy Whisper and argon2 have own caps.
+    # ponytail: one process, since the rate limiter lives in its memory, so about THREADS slow calls still fill it.
+    # Upgrade path: a Redis limiter, then several workers, then Whisper as its own service.
+    anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
+    yield
+
+
 # Schema changes go through Alembic (backend/migrations); the app never creates tables itself.
 app = FastAPI(title="Lifelog API", docs_url=None if config.PRODUCTION else "/docs", redoc_url=None,
-              openapi_url=None if config.PRODUCTION else "/openapi.json")
+              openapi_url=None if config.PRODUCTION else "/openapi.json", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(notify.router)
 
@@ -69,16 +86,21 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse({"detail": "Something went wrong. Please try again.", "request_id": rid}, status_code=500)
 
 
+# Both probes stay off the shared worker threads, so a pool full of slow model calls can't make them time out.
 @app.get("/healthz", include_in_schema=False)
-def healthz():
+async def healthz():
     return {"status": "ok"}
 
 
+def _ping_db() -> None:
+    with engine.connect() as c:
+        c.execute(text("SELECT 1"))
+
+
 @app.get("/readyz", include_in_schema=False)
-def readyz():
+async def readyz():
     try:
-        with engine.connect() as c:
-            c.execute(text("SELECT 1"))
+        await asyncio.to_thread(_ping_db)  # asyncio's own executor, not AnyIO's pool that the endpoints share
     except Exception as e:
         raise HTTPException(503, "Database unavailable") from e
     return {"status": "ready"}
@@ -745,10 +767,14 @@ async def transcribe(request: Request, user_id: int = Depends(current_user)):
     data = await request.body()
     if len(data) > MAX_VOICE_BYTES:
         raise HTTPException(413, "Voice notes are up to 5 MB")
+    if not WHISPER.acquire(blocking=False):
+        raise HTTPException(503, "Lifelog is busy, try again in a moment", headers={"Retry-After": "5"})
     try:
         return {"text": await run_in_threadpool(voice.transcribe, data)}
     except voice.Unusable as e:
         raise HTTPException(422, "That voice note couldn't be read") from e
+    finally:
+        WHISPER.release()
 
 
 # --- helpers ---

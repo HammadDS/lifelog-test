@@ -1,14 +1,17 @@
 import re
 import ssl
+import threading
+import time
 from datetime import timedelta
 
 import jwt
 import pytest
+from anyio import to_thread
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from app import config, mail, main
+from app import config, mail, main, security, voice
 from app.db import AuthSession, Lock, Session, User, now
 from app.security import access_token, limiter
 from conftest import PASSWORD, bearer, say, signup
@@ -285,6 +288,72 @@ def test_health_checks_and_request_ids(client):
     assert client.get("/readyz").json() == {"status": "ready"}
     assert client.get("/healthz", headers={"x-request-id": "abc-123"}).headers["x-request-id"] == "abc-123"
     assert len(client.get("/healthz", headers={"x-request-id": "bad id\n"}).headers["x-request-id"]) == 32
+
+
+def test_slow_calls_get_more_worker_threads_than_anyios_40(client):
+    assert client.portal.call(lambda: to_thread.current_default_thread_limiter().total_tokens) == main.THREADS > 40
+
+
+def test_health_checks_answer_while_every_worker_thread_is_busy(client):
+    pool = client.portal.call(to_thread.current_default_thread_limiter)
+    holders = [object() for _ in range(int(pool.total_tokens))]
+    for h in holders:
+        client.portal.call(pool.acquire_on_behalf_of, h)
+
+    def free():
+        for h in holders:
+            client.portal.call(pool.release_on_behalf_of, h)
+
+    timer = threading.Timer(3, free)  # a probe that needs a worker thread only answers once this frees them
+    timer.start()
+    started = time.monotonic()
+    try:
+        assert client.get("/healthz").status_code == 200
+        assert client.get("/readyz").status_code == 200
+        assert time.monotonic() - started < 2
+    finally:
+        timer.cancel()
+        timer.join()
+        if pool.borrowed_tokens:
+            free()
+
+
+def test_voice_notes_get_a_busy_answer_when_whisper_is_full(api, monkeypatch):
+    monkeypatch.setattr(voice, "transcribe", lambda audio: "Went for a run.")
+    taken = 0
+    while main.WHISPER.acquire(blocking=False):  # other people's voice notes fill every slot
+        taken += 1
+    try:
+        r = api.post("/transcribe", content=b"audio")
+        assert r.status_code == 503 and "busy" in r.json()["detail"] and r.headers["retry-after"]
+    finally:
+        for _ in range(taken):
+            main.WHISPER.release()
+    assert taken and api.post("/transcribe", content=b"audio").json() == {"text": "Went for a run."}
+
+
+def test_password_hashing_runs_a_few_at_a_time(monkeypatch):
+    # argon2 takes 64 MiB a hash; a burst of sign-ins on every worker thread at once could run out of memory.
+    running, peak, lock = 0, 0, threading.Lock()
+
+    class SlowHasher:
+        def hash(self, password):
+            nonlocal running, peak
+            with lock:
+                running += 1
+                peak = max(peak, running)
+            time.sleep(0.05)
+            with lock:
+                running -= 1
+            return "hash"
+
+    monkeypatch.setattr(security, "_hasher", SlowHasher())
+    threads = [threading.Thread(target=security.hash_password, args=("x",)) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert 1 <= peak <= 4
 
 
 def test_unexpected_errors_are_generic_and_carry_a_request_id(fake_llm, monkeypatch):
