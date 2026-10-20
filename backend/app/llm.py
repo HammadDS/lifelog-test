@@ -136,7 +136,8 @@ REFLECT_SCHEMA = {
 
 @functools.cache
 def client() -> anthropic.Anthropic:
-    return anthropic.Anthropic()
+    # Each call holds a server thread while it waits: give up after 60 s and one retry, not 10 minutes and two.
+    return anthropic.Anthropic(timeout=60, max_retries=1)
 
 
 def _text(response) -> str:

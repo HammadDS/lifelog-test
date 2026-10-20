@@ -697,6 +697,15 @@ def test_extract_parses_structured_output(fake_api):
     assert sent[0]["body"]["output_config"]["format"]["type"] == "json_schema"
 
 
+def test_a_stuck_model_call_gives_up_within_two_minutes(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    llm.client.cache_clear()
+    try:
+        assert (llm.client().timeout, llm.client().max_retries) == (60, 1)  # SDK default: 10 minutes, 2 retries
+    finally:
+        llm.client.cache_clear()
+
+
 # --- local dev path: Claude Code CLI on the developer's own login ---
 
 
