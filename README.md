@@ -56,8 +56,9 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 ```
 
 Migrations run once as their own step before the backend starts. Put a TLS-terminating proxy in front of `web`
-(the only published service). The backend refuses to start in production without a strong `JWT_SECRET`, an SMTP
-server, or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
+(the only published service). Any `APP_ENV` other than `development` counts as production, and the backend then
+refuses to start without a strong `JWT_SECRET`, an SMTP server, its own `DATABASE_URL` and an `https://` `APP_URL`,
+or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
 into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one. So is
 the recall model (multilingual-e5-small, about 490 MB); `--build-arg RECALL_MODEL=model_qint8_avx512_vnni.onnx` is a
 quarter of the size (see `app/config.py` first).

@@ -1,5 +1,9 @@
+import os
 import re
+import subprocess
+import sys
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import jwt
@@ -260,6 +264,28 @@ def test_health_checks_and_request_ids(client):
     assert client.get("/readyz").json() == {"status": "ready"}
     assert client.get("/healthz", headers={"x-request-id": "abc-123"}).headers["x-request-id"] == "abc-123"
     assert len(client.get("/healthz", headers={"x-request-id": "bad id\n"}).headers["x-request-id"]) == 32
+
+
+def run_backend(code: str, env: dict) -> subprocess.CompletedProcess:
+    """Runs `code` in a fresh interpreter, so the settings are read again, from `env` alone."""
+    settings = ("APP_ENV", "DATABASE_URL", "APP_URL", "JWT_SECRET", "SMTP_HOST", "CLAUDE_CMD")
+    clean = {k: v for k, v in os.environ.items() if k not in settings}
+    return subprocess.run([sys.executable, "-c", code], env=clean | env, capture_output=True, text=True,
+                          cwd=Path(__file__).parent.parent)
+
+
+def test_only_development_gets_dev_routes_and_production_refuses_dev_defaults():
+    staging = {"APP_ENV": "staging", "JWT_SECRET": "x" * 40, "SMTP_HOST": "smtp.example.com",
+               "DATABASE_URL": "postgresql+psycopg://lifelog:secret@db:5432/lifelog", "APP_URL": "https://lifelog.example"}
+    # Reset links for any email, and the map of the API: neither exists outside development.
+    paths = ["/dev/outbox?email=someone@example.com", "/docs", "/openapi.json"]
+    started = run_backend("from fastapi.testclient import TestClient; from app import main; c = TestClient(main.app); "
+                          f"print([c.get(p).status_code for p in {paths}])", staging)
+    assert started.returncode == 0 and started.stdout.strip() == "[404, 404, 404]", started.stderr
+    refused = run_backend("import app.config", {**staging, "APP_ENV": "prod", "APP_URL": "http://lifelog.example",
+                                                "DATABASE_URL": config.DEV_DATABASE_URL})
+    assert refused.returncode != 0 and "Refusing to start" in refused.stderr
+    assert "DATABASE_URL" in refused.stderr and "APP_URL" in refused.stderr
 
 
 def test_rate_limiter_forgets_keys_once_their_window_has_passed(monkeypatch):
