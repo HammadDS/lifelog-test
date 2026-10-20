@@ -20,10 +20,10 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
-from app import auth, config, llm, notify, voice
+from app import auth, config, llm, notify, recall, voice
 from app.auth import any_user, confirm_password, current_user
 from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Notification,
-                    OutboxEmail, Photo, Reflection, Session, User, engine, now)
+                    OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
 from app.security import digest, limiter
 
 log = logging.getLogger("uvicorn.error")  # shows up in the server log next to uvicorn's own lines
@@ -134,6 +134,7 @@ def erase_user(user_id: int) -> None:
         s.execute(delete(Fact).where(Fact.interest_id.in_(interest_ids)))
         s.execute(delete(Interest).where(Interest.user_id == user_id))
         s.execute(delete(Engagement).where(Engagement.conversation_id.in_(convo_ids)))
+        s.execute(delete(Recollection).where(Recollection.user_id == user_id))
         s.execute(delete(Entry).where(Entry.user_id == user_id))
         s.execute(delete(Reflection).where(Reflection.user_id == user_id))
         s.execute(delete(Photo).where(Photo.user_id == user_id))
@@ -252,6 +253,7 @@ def delete_conversation(conversation_id: int, user_id: int = Depends(current_use
     with Session.begin() as s:
         c = _owned_conversation(s, user_id, conversation_id)
         s.execute(delete(Engagement).where(Engagement.conversation_id == c.id))
+        s.execute(delete(Recollection).where(Recollection.conversation_id == c.id))
         s.delete(c)
 
 
@@ -274,10 +276,12 @@ def _say(conversation_id: int | None, text: str, background: BackgroundTasks, us
     if recent[0]["role"] != "user":
         # The model needs a user turn first; when Lifelog opened the chat, say so instead of dropping its question.
         recent = [{"role": "user", "text": "[opens the app]"}] + recent
+    # Older messages this one brings to mind, from any chat; the last HISTORY are already in `recent`.
+    recalled = recall.search(user_id, text, conversation_id, len(transcript) - HISTORY, user.timezone)
 
     # The model call runs outside any transaction so no row stays locked while it thinks.
     try:
-        reply = llm.reply(profile_text, recent)
+        reply = llm.reply(profile_text, recent, recalled)
     except llm.Unavailable as e:
         log.exception("model call failed for user %s", user_id)
         raise HTTPException(502, "Lifelog is offline, try again") from e
@@ -289,12 +293,15 @@ def _say(conversation_id: int | None, text: str, background: BackgroundTasks, us
         else:
             convo = Conversation(user_id=user_id, started_by="user", transcript=[])
             s.add(convo)
+        index = len(convo.transcript)  # where user_msg lands
         convo.transcript = convo.transcript + [user_msg, {"role": "assistant", "text": reply, "at": now().isoformat()}]
         convo.updated_at = now()
         s.flush()
         _record_engagement(s, convo)
         summary = _summary(convo)
 
+    # recall.remember goes first: a background task that raises skips the ones after it, and remember never raises.
+    background.add_task(recall.remember, user_id, summary["id"], index, user_msg["at"], text)
     background.add_task(learn, user_id, summary["id"], transcript[-4:], summary["title"] is None)
     return {"conversation": summary, "reply": reply}
 

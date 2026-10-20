@@ -15,7 +15,7 @@ Demo sign-ins (password `lifelog-demo-2026`): `hammad@lifelog.dev`, `ayesha@life
 `faraz@lifelog.dev`. Their data lives in `backend/demo/*.json`; `uv run python -m demo.check <file>` checks the format.
 
 Other targets: `make backend` / `make web` (foreground), `make test`, `make e2e`, `make migrate`, `make db-reset`,
-`make logs`, `make psql`, `make profile`.
+`make recall`, `make logs`, `make psql`, `make profile`.
 
 Locally, emails (verification, password reset) are not sent; they land in an outbox table, readable at
 `http://127.0.0.1:8008/dev/outbox?email=you@example.com` (dev only).
@@ -24,7 +24,8 @@ Locally, emails (verification, password reset) are not sent; they land in an out
 
 - **Chat**: many chats, each titled by Lifelog after the first exchange; rename, delete, continue any of them.
   Voice notes: tap the mic, talk, and the words land in the message box to check before sending (self-hosted
-  Whisper; the audio isn't kept).
+  Whisper; the audio isn't kept). Recall: a new message brings back related things said in older chats (self-hosted
+  multilingual-e5-small embeddings in pgvector; `make recall` embeds chats loaded from elsewhere).
 - **Notifications**: questions Lifelog asks on its own (follow-ups, quiet-interest checks, a hello after a quiet
   spell), max three a week, each with a one-sentence reason. Answering opens a chat Lifelog starts.
 - **Journal**: a page per day with mood, activities, the entry Lifelog writes, prompts, photos, calendar, streak,
@@ -56,7 +57,9 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 Migrations run once as their own step before the backend starts. Put a TLS-terminating proxy in front of `web`
 (the only published service). The backend refuses to start in production without a strong `JWT_SECRET`, an SMTP
 server, or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
-into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one.
+into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one. So is
+the recall model (multilingual-e5-small, about 490 MB); `--build-arg RECALL_MODEL=model_qint8_avx512_vnni.onnx` is a
+quarter of the size (see `app/config.py` first).
 CI (`.github/workflows/ci.yml`) runs migrations-vs-models, the backend tests, lint, types, build, a dependency
 audit, and both image builds.
 

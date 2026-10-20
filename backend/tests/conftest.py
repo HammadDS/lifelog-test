@@ -1,5 +1,7 @@
 import itertools
 import os
+import re
+import zlib
 from pathlib import Path
 
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://buddy:buddy@localhost:5434/buddy_test")
@@ -11,7 +13,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app import llm, main
+from app import llm, main, recall
 from app.db import engine
 from app.security import limiter, read_access_token
 
@@ -57,13 +59,14 @@ def stranger(c) -> dict:
 
 @pytest.fixture
 def fake_llm(monkeypatch):
-    calls = {"profiles": [], "sent": [], "extract": [], "entries": [], "reflections": [], "fail": False}
+    calls = {"profiles": [], "sent": [], "recalled": [], "extract": [], "entries": [], "reflections": [], "fail": False}
 
-    def reply(profile, transcript):
+    def reply(profile, transcript, recalled=()):
         if calls["fail"]:
             raise llm.EmptyReply
         calls["profiles"].append(profile)
         calls["sent"].append(transcript)
+        calls["recalled"].append(recalled)
         return "Nice. How did it go?"
 
     def extract(known, dropped, recent, title=False):
@@ -89,7 +92,27 @@ def fake_llm(monkeypatch):
 
 
 @pytest.fixture
-def client(fake_llm):
+def fake_embed(monkeypatch):
+    """Bag of words in 384 dimensions instead of the real model: messages that share words come out similar."""
+    state = {"fail": False}
+
+    def embed(texts):
+        if state["fail"]:
+            raise RuntimeError("no model")
+        vectors = []
+        for t in texts:
+            v = [0.0] * 384
+            for word in re.findall(r"\w+", t.split(": ", 1)[1].lower()):  # drop the query:/passage: prefix
+                v[zlib.crc32(word.encode()) % 384] += 1
+            vectors.append(v)
+        return vectors
+
+    monkeypatch.setattr(recall, "embed", embed)
+    return state
+
+
+@pytest.fixture
+def client(fake_llm, fake_embed):
     limiter.clear()
     with TestClient(main.app) as c:
         c.convo = None

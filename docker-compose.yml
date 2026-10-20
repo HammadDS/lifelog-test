@@ -1,6 +1,8 @@
 services:
   db:
-    image: postgres:16-alpine
+    # Postgres with pgvector (recall from old chats). It is Debian-based: a volume made by the old alpine image sorts
+    # text differently, so reset it once with `make db-reset` (then `make demo`).
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: buddy
       POSTGRES_PASSWORD: buddy

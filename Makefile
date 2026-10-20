@@ -11,6 +11,7 @@
 #   make db-reset wipe the dev database (needed after a schema change, until Alembic)
 #   make migrate  apply database migrations (Alembic)
 #   make demo     load the four demo people (12 days each) and print their sign-ins
+#   make recall   embed chat messages that recall can't find yet (after loading old chats)
 
 PORT       ?= 8008
 WEB_PORT   ?= 3000
@@ -19,7 +20,7 @@ CLAUDE_CMD ?= npx -y @anthropic-ai/claude-code
 export JWT_SECRET ?= dev-only-lifelog-signing-key-not-for-production-0001
 RUN = .run
 
-.PHONY: up down db db-reset migrate demo e2e backend backend-bg web web-bg test profile logs psql
+.PHONY: up down db db-reset migrate demo recall e2e backend backend-bg web web-bg test profile logs psql
 
 up: backend-bg web-bg
 
@@ -38,7 +39,10 @@ migrate: db
 	cd backend && uv run alembic upgrade head
 
 demo: migrate
-	cd backend && uv run python -m demo.seed
+	cd backend && uv run python -m demo.seed && uv run python -m app.recall backfill
+
+recall: migrate
+	cd backend && uv run python -m app.recall backfill
 
 # The backend only listens on localhost: the browser reaches it through the web app, never directly.
 backend: migrate

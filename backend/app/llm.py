@@ -34,6 +34,11 @@ How you talk:
 
 REFUSAL_REPLY = "Hmm, I'd rather leave that one. What else is going on?"
 
+RECALL = """Things they said in earlier chats that may connect to their new message (day, chat):
+{lines}
+This is background, like a friend's memory. Bring one up only if it fits naturally, and skip any that don't.
+Never recite or quote them back."""
+
 EXTRACT_PROMPT = """Read the end of this chat between a user and their friend Lifelog.
 List the hobbies, activities and ongoing interests the user's LAST message shows they do or care about,
 with concrete facts about each (favourite player, weak shot, which club, level, schedule).
@@ -184,7 +189,11 @@ def _structured(system: str, prompt: str, schema: dict, effort: str) -> dict | N
     return None if response.stop_reason == "refusal" else json.loads(_text(response))
 
 
-def reply(profile: str, transcript: list[dict]) -> str:
+def reply(profile: str, transcript: list[dict], recalled: list[dict] = ()) -> str:
+    """recalled: earlier messages from recall.search, [{"day", "title", "text"}]."""
+    if recalled:
+        lines = "\n".join(f'- {r["day"]}, "{r["title"] or "untitled"}": {r["text"][:300]}' for r in recalled)
+        profile = f"{profile}\n\n{RECALL.format(lines=lines)}"
     text = _reply(profile, transcript)
     if not text:
         raise EmptyReply  # an empty assistant turn would break every later call in this conversation

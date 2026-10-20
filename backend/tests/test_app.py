@@ -9,8 +9,9 @@ import pytest
 from PIL import Image
 from sqlalchemy import select
 
-from app import llm, main, voice
-from app.db import Conversation, Engagement, Interest, Lock, Notification, Session, User, now
+from app import llm, main, recall, voice
+from app.db import Conversation, Engagement, Interest, Lock, Notification, Recollection, Session, User, now
+from app.security import read_access_token
 from conftest import PASSWORD, say, stranger, user_id
 
 
@@ -131,6 +132,86 @@ def test_failed_reply_saves_nothing(api, fake_llm):
     fake_llm["fail"] = True
     assert say(api, "Hello?").status_code == 502
     assert api.get("/conversations").json() == []
+
+
+# --- recall from old chats ---
+
+
+def recollections(**where) -> list[tuple]:
+    with Session() as s:
+        rows = s.scalars(select(Recollection).filter_by(**where).order_by(Recollection.conversation_id,
+                                                                          Recollection.message_index))
+        return [(r.conversation_id, r.message_index, r.text) for r in rows]
+
+
+def test_each_user_message_is_embedded(api):
+    say(api, "Ran 5k this morning")
+    say(api, "Legs are sore now")
+    assert recollections(user_id=user_id(api)) == [(api.convo, 0, "Ran 5k this morning"),
+                                                   (api.convo, 2, "Legs are sore now")]
+
+
+def test_an_old_chat_comes_back_but_not_the_messages_already_sent(api, fake_llm, monkeypatch):
+    fake_llm["extract"].append({"title": "Leg day"})
+    say(api, "my shoulder hurts after deadlifts", new=True)
+    say(api, "my shoulder hurts after deadlifts today", new=True)
+    say(api, "my shoulder hurts after deadlifts today")  # the first one in this chat is in the 20 being sent
+    assert [(r["day"], r["title"], r["text"]) for r in fake_llm["recalled"][-1]] == [
+        (f"{now():%A %d %B %Y}", "Leg day", "my shoulder hurts after deadlifts")]
+    monkeypatch.setattr(main, "HISTORY", 2)  # now the earlier ones in this chat fall outside what is sent
+    say(api, "my shoulder hurts after deadlifts today")
+    assert [r["text"] for r in fake_llm["recalled"][-1]] == ["my shoulder hurts after deadlifts today"] * 2 + [
+        "my shoulder hurts after deadlifts"]
+
+
+def test_unrelated_messages_are_not_recalled(api, fake_llm):
+    say(api, "baking sourdough bread with my sister", new=True)
+    say(api, "my shoulder hurts after deadlifts", new=True)
+    assert fake_llm["recalled"][-1] == []
+
+
+def test_recall_never_crosses_users(api, fake_llm):
+    say(api, "my shoulder hurts after deadlifts")
+    other = stranger(api)
+    said = "my shoulder hurts after deadlifts"
+    assert recall.search(read_access_token(other["Authorization"][7:])[0], said, None, 0, "UTC") == []
+    assert [r["text"] for r in recall.search(user_id(api), said, None, 0, "UTC")] == [said]  # it is there, just not theirs
+    assert api.post("/conversations", json={"text": "my shoulder hurts after deadlifts"}, headers=other).status_code == 201
+    assert fake_llm["recalled"][-1] == []
+
+
+def test_deleting_a_chat_or_the_account_removes_its_recollections(api):
+    say(api, "first chat", new=True)
+    first = api.convo
+    say(api, "second chat", new=True)
+    assert api.delete(f"/conversations/{first}").status_code == 204
+    assert recollections(user_id=user_id(api)) == [(api.convo, 0, "second chat")]
+    uid = user_id(api)
+    assert api.request("DELETE", "/users/me", json={"password": PASSWORD}).status_code == 204
+    assert recollections(user_id=uid) == []
+
+
+def test_chat_replies_without_recall_when_the_embedder_fails(api, fake_llm, fake_embed):
+    fake_embed["fail"] = True
+    fake_llm["extract"].append({"title": "Still titled"})
+    r = say(api, "Hello?")
+    assert r.status_code == 201 and r.json()["reply"] == "Nice. How did it go?"
+    assert fake_llm["recalled"][-1] == []
+    assert recollections(user_id=user_id(api)) == []
+    assert api.get(f"/conversations/{api.convo}").json()["title"] == "Still titled"  # learn() still ran
+
+
+def test_backfill_embeds_older_chats_once(api):
+    with Session.begin() as s:
+        c = Conversation(user_id=user_id(api), started_by="user", transcript=[
+            {"role": "user", "text": "Ran 5k", "at": now().isoformat()},
+            {"role": "assistant", "text": "Nice", "at": now().isoformat()},
+            {"role": "user", "text": "Legs hurt", "at": now().isoformat()},
+        ])
+        s.add(c)
+    recall.backfill()
+    assert recall.backfill() == 0
+    assert recollections(conversation_id=c.id) == [(c.id, 0, "Ran 5k"), (c.id, 2, "Legs hurt")]
 
 
 # --- settings ---
@@ -577,6 +658,16 @@ def test_reply_refusal_gets_canned_answer(fake_api):
     _, answers = fake_api
     answers.append(("", "refusal"))
     assert llm.reply("p", [{"role": "user", "text": "hi", "at": "x"}]) == llm.REFUSAL_REPLY
+
+
+def test_recalled_messages_reach_the_system_prompt(fake_api):
+    sent, answers = fake_api
+    answers.append(("Again?", "end_turn"))
+    llm.reply("profile", [{"role": "user", "text": "shoulder again", "at": "x"}],
+              [{"day": "Tuesday 13 October 2026", "title": "Leg day", "text": "Shoulder twinged on squats"}])
+    system = sent[0]["body"]["system"][1]["text"]
+    assert system.startswith("profile\n\nThings they said in earlier chats")
+    assert '- Tuesday 13 October 2026, "Leg day": Shoulder twinged on squats' in system
 
 
 def test_extract_parses_structured_output(fake_api):

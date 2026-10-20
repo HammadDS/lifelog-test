@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (JSON, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint,
                         create_engine)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
@@ -115,6 +116,20 @@ class Conversation(Base):
     transcript: Mapped[list] = mapped_column(JSON, default=list)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)  # last message
+
+
+class Recollection(Base):
+    """One message the user wrote in a chat, embedded so a later message can bring it back (see recall.py)."""
+
+    __tablename__ = "recollections"
+    __table_args__ = (Index("ix_recollections_embedding", "embedding", postgresql_using="hnsw",
+                            postgresql_ops={"embedding": "vector_cosine_ops"}),)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    message_index: Mapped[int] = mapped_column(primary_key=True)  # position in Conversation.transcript
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(384))  # multilingual-e5-small
 
 
 class Engagement(Base):

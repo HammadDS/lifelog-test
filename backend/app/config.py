@@ -29,6 +29,10 @@ EMAIL_FROM = os.environ.get("EMAIL_FROM", "Lifelog <hello@lifelog.app>")
 
 CLAUDE_CMD = os.environ.get("CLAUDE_CMD")  # local dev only, see llm.py
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # voice notes, see voice.py; "base" is faster, less accurate
+# Recall from old chats, see recall.py: which ONNX build of multilingual-e5-small to run (470 MB).
+# "model_qint8_avx512_vnni.onnx" is 4x smaller and matched it on the demo data, but int8 can lose accuracy on CPUs
+# without VNNI instructions; check on the server's CPU before switching.
+RECALL_MODEL = os.environ.get("RECALL_MODEL", "model.onnx")
 
 if PRODUCTION:
     problems = []

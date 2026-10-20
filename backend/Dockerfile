@@ -20,6 +20,11 @@ USER app
 ARG WHISPER_MODEL=small
 ENV WHISPER_MODEL=$WHISPER_MODEL
 RUN .venv/bin/python -c "import os, faster_whisper; faster_whisper.download_model(os.environ['WHISPER_MODEL'])"
+# So is the embedding model for recall from old chats (see app/recall.py); model_qint8_avx512_vnni.onnx is smaller.
+ARG RECALL_MODEL=model.onnx
+ENV RECALL_MODEL=$RECALL_MODEL
+RUN .venv/bin/python -c "import os, huggingface_hub; huggingface_hub.snapshot_download('intfloat/multilingual-e5-small', \
+    allow_patterns=['onnx/tokenizer.json', 'onnx/' + os.environ['RECALL_MODEL']])"
 ENV HF_HUB_OFFLINE=1
 
 EXPOSE 8000
