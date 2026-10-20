@@ -615,6 +615,31 @@ def test_photos(api):
     assert api.get("/me/export").json()["photos"][0]["data_url"].startswith("data:image/webp;base64,")
     assert api.get(f"/days/{d}/memories").status_code == 200
 
+
+def test_photo_size_is_checked_before_decoding(api, monkeypatch):
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1_000_000)
+    d = today().isoformat()
+    # Between one and two times the limit Pillow only warns and decodes it anyway.
+    assert api.post(f"/days/{d}/photos", content=jpeg(1100, 1000)).status_code == 422
+    assert api.post(f"/days/{d}/photos", content=jpeg(1000, 1000)).status_code == 201
+
+
+def test_photo_space_is_capped_per_account(api, monkeypatch):
+    old_day = (today() - timedelta(days=400)).isoformat()  # adding photos to old days is fine
+    first = api.post(f"/days/{old_day}/photos", content=jpeg(50, 50)).json()
+    monkeypatch.setattr(main, "PHOTO_SPACE", len(api.get(f"/photos/{first['id']}").content) + 10)
+    full = api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50))
+    assert full.status_code == 507 and "full" in full.json()["detail"]
+    assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50), headers=stranger(api)).status_code == 201
+    api.delete(f"/photos/{first['id']}")
+    assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50)).status_code == 201
+
+
+def test_photo_uploads_are_rate_limited(api):
+    for _ in range(60):
+        assert api.post(f"/days/{today().isoformat()}/photos", content=b"not a photo").status_code == 422
+    assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50)).status_code == 429
+
 # --- the real SDK call shape, against a fake HTTP server (no API key needed) ---
 
 

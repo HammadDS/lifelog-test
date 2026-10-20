@@ -36,6 +36,7 @@ UNLOCK_FOR = timedelta(hours=12)  # an unlocked session lasts this long at most
 MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTOS_PER_DAY = 6
+PHOTO_SPACE = 1024**3  # per account, counted after re-encoding (about 3,000 photos)
 MAX_VOICE_BYTES = 5 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
@@ -706,6 +707,7 @@ def tags(user_id: int = Depends(current_user)):
 @app.post("/days/{day}/photos", status_code=201)
 async def add_photo(day: date, request: Request, user_id: int = Depends(current_user)):
     """Raw image bytes in the body. Re-encoded as WebP, at most 2000px, without EXIF (so no GPS location)."""
+    limiter.check(f"photo:{user_id}", 60, 3600)
     if int(request.headers.get("content-length") or 0) > MAX_PHOTO_BYTES:
         raise HTTPException(413, "Photos are up to 12 MB")
     data = await request.body()
@@ -792,6 +794,9 @@ def _save_photo(user_id: int, day: date, data: bytes) -> dict:
         with Image.open(io.BytesIO(data)) as original:
             if original.format not in {"JPEG", "PNG", "WEBP", "GIF"}:
                 raise ValueError(original.format)
+            # Pillow itself only refuses twice MAX_IMAGE_PIXELS; the size is in the header, so check before decoding.
+            if original.width * original.height > Image.MAX_IMAGE_PIXELS:
+                raise ValueError("too many pixels")
             # Turn it upright first; re-encoding then drops all metadata, GPS location included.
             img = ImageOps.exif_transpose(original).convert("RGB")
         img.thumbnail((2000, 2000))
@@ -800,12 +805,15 @@ def _save_photo(user_id: int, day: date, data: bytes) -> dict:
     except (OSError, ValueError, Image.DecompressionBombError) as e:
         raise HTTPException(422, "That file isn't a photo Lifelog can read") from e
     with Session.begin() as s:
-        user = s.get(User, user_id)
+        user = s.get(User, user_id, with_for_update=True)  # one upload at a time per account, so the caps hold
         if day > _today(user) + timedelta(days=1):
             raise HTTPException(422, "That day hasn't happened yet")
         count = s.scalar(select(func.count()).select_from(Photo).where(Photo.user_id == user_id, Photo.day == day))
         if count >= PHOTOS_PER_DAY:
             raise HTTPException(409, f"Up to {PHOTOS_PER_DAY} photos a day")
+        used = s.scalar(select(func.coalesce(func.sum(func.length(Photo.data)), 0)).where(Photo.user_id == user_id))
+        if used + len(out.getvalue()) > PHOTO_SPACE:
+            raise HTTPException(507, "Your photo space is full. Delete some photos to add new ones.")
         photo = Photo(user_id=user_id, day=day, mime="image/webp", data=out.getvalue(), width=img.width, height=img.height)
         s.add(photo)
         s.flush()

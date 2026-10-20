@@ -302,6 +302,8 @@ export async function addPhoto(day: unknown, form: FormData): Promise<Result<{ p
     }
     if (res.status === 409) return { ok: false, error: "That's six photos already, the most for one day." };
     if (res.status === 422) return { ok: false, error: "That file isn't a photo Lifelog can read." };
+    if (res.status === 429) return { ok: false, error: "That's a lot of photos at once. Try again in a while." };
+    if (res.status === 507) return { ok: false, error: "Your photo space is full. Delete some photos to add new ones." };
     return { ok: false, error: "Couldn't add the photo. Try again." };
   });
 }
