@@ -5,6 +5,7 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app import config, main
 from app.db import AuthSession, Lock, Session, User, now
@@ -48,6 +49,21 @@ def test_signup_is_rate_limited_per_ip(client):
     for _ in range(5):
         signup(client)
     assert client.post("/auth/signup", json={"email": "one-more@example.com", "password": PASSWORD}).status_code == 429
+
+
+def test_ip_limits_key_on_the_address_web_forwards(fake_llm, fake_embed):
+    # Run as the Dockerfile runs it: uvicorn trusts X-Forwarded-For from web, which sends the edge proxy's entry only.
+    limiter.clear()
+    with TestClient(ProxyHeadersMiddleware(main.app, trusted_hosts="*")) as c:
+        def signup_from(ip: str, n: int):
+            return c.post("/auth/signup", json={"email": f"forwarded{n}@example.com", "password": PASSWORD},
+                          headers={"x-forwarded-for": ip})
+
+        assert all(signup_from("203.0.113.7", n).status_code == 201 for n in range(5))
+        assert signup_from("203.0.113.7", 5).status_code == 429
+        other = signup_from("198.51.100.2", 6)  # someone else behind the same web server keeps their own limit
+        assert other.status_code == 201
+        assert c.get("/auth/sessions", headers=bearer(other.json())).json()[0]["ip"] == "198.51.100.2"
 
 
 # --- sign in ---

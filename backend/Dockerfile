@@ -30,6 +30,7 @@ ENV HF_HUB_OFFLINE=1
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
-# Only the web container talks to this one (it is not published), so forwarded IPs from it are trusted.
+# Only the web container can reach this one (it is not published), so "*" trusts just web. Web forwards exactly one
+# X-Forwarded-For address, the one the edge proxy added: given several, uvicorn would take the first, client-written one.
 CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", \
      "--proxy-headers", "--forwarded-allow-ips", "*"]

@@ -41,10 +41,13 @@ export function secondsLeft(jwt: string | undefined): number {
   }
 }
 
-/** The visitor's IP and browser, so backend rate limits and the sessions list see them, not this server. */
+/**
+ * The visitor's IP and browser, so backend rate limits and the sessions list see them, not this server.
+ * Only the last X-Forwarded-For entry: the edge proxy appended it; anything before it the client could have written.
+ */
 export function forwardHeaders(source: Headers): Record<string, string> {
   const out: Record<string, string> = {};
-  const ip = source.get("x-forwarded-for");
+  const ip = source.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   if (ip) out["x-forwarded-for"] = ip;
   const ua = source.get("user-agent");
   if (ua) out["user-agent"] = ua.slice(0, 200);

@@ -55,7 +55,13 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 ```
 
 Migrations run once as their own step before the backend starts. Put a TLS-terminating proxy in front of `web`
-(the only published service). The backend refuses to start in production without a strong `JWT_SECRET`, an SMTP
+(the only published service). The proxy must append the visitor's address to `X-Forwarded-For` (nginx:
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`; Caddy's `reverse_proxy` does it by default). `web`
+passes only that last entry to the backend, so per-IP rate limits see the real visitor and a client can't pick its
+own address. Let clients reach `web` only through the proxy (firewall port 3000, or publish it as
+`127.0.0.1:3000:3000` when the proxy runs on the same host): anyone who reaches it directly can write that header.
+Without a proxy setting the header, every visitor shows up as one address and they all share one set of IP limits.
+The backend refuses to start in production without a strong `JWT_SECRET`, an SMTP
 server, or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
 into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one. So is
 the recall model (multilingual-e5-small, about 490 MB); `--build-arg RECALL_MODEL=model_qint8_avx512_vnni.onnx` is a
