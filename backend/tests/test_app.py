@@ -1,7 +1,11 @@
+import asyncio
+import base64
 import io
 import json
 import sys
+import wave
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import anthropic
 import httpx2
@@ -244,6 +248,18 @@ def test_export_has_everything(api, fake_llm):
     assert data["memory"][0]["facts"][0]["value"] == "sicilian"
     assert data["conversations"][0]["transcript"][0]["text"] == "Chess night"
     assert data["account"]["stats"]["messages"] == 2
+
+
+def test_export_is_streamed_in_the_same_format(api, fake_llm):
+    say(api, "Photos from the hike")
+    ids = [api.post(f"/days/{today().isoformat()}/photos", content=jpeg(40 + i, 30)).json()["id"] for i in range(3)]
+    r = api.get("/me/export")
+    assert "content-length" not in r.headers  # written as it goes, not built whole in memory first
+    data = r.json()
+    assert list(data) == ["account", "memory", "conversations", "journal", "reflections", "photos"]
+    assert [base64.b64decode(p["data_url"].split(",", 1)[1]) for p in data["photos"]] == [
+        api.get(f"/photos/{i}").content for i in ids]
+    assert data["conversations"][0]["transcript"][0]["text"] == "Photos from the hike"
 
 
 # --- memory ---
@@ -535,14 +551,40 @@ def test_passcode_lock(api):
     assert api.get("/me").status_code == 200
 
 
-def test_passcode_pauses_after_five_misses(api):
+def test_passcode_pauses_grow_then_only_the_account_password_helps(api):
     api.put("/me/pin", json={"pin": "2468"})
-    for _ in range(5):
-        assert api.post("/unlock", json={"pin": "0000"}).status_code == 403
+
+    def five_misses():
+        for _ in range(5):
+            assert api.post("/unlock", json={"pin": "0000"}).status_code == 403
+
+    def wait_out() -> timedelta:
+        with Session.begin() as s:  # skip the pause, but say how long it was
+            lock = s.get(Lock, user_id(api))
+            pause, lock.blocked_until = lock.blocked_until - now(), now() - timedelta(seconds=1)
+        return pause
+
+    five_misses()
     assert api.post("/unlock", json={"pin": "2468"}).status_code == 429  # even the right one waits
-    with Session.begin() as s:
-        s.get(Lock, user_id(api)).blocked_until = now() - timedelta(seconds=1)
-    assert api.post("/unlock", json={"pin": "2468"}).status_code == 200
+    first = wait_out()
+    five_misses()
+    assert wait_out() > first  # each pause is longer than the last
+    five_misses()
+    wait_out()
+    refused = api.post("/unlock", json={"pin": "2468"})  # 15 guesses in all: no more, not even after a wait
+    assert refused.status_code == 429 and "account password" in refused.json()["detail"]
+    assert api.post("/me/pin/reset", json={"password": PASSWORD}).status_code == 204
+    assert api.get("/me").status_code == 200
+
+
+def test_changing_or_turning_off_the_passcode_counts_misses_too(api):
+    h = {"x-unlock": api.put("/me/pin", json={"pin": "2468"}).json()["unlock"]}
+    for guess in ["0000", "1111", "2222"]:
+        assert api.put("/me/pin", json={"pin": "1357", "current": guess}, headers=h).status_code == 403
+    for guess in ["3333", "4444"]:
+        assert api.post("/me/pin/disable", json={"pin": guess}, headers=h).status_code == 403
+    assert api.put("/me/pin", json={"pin": "1357", "current": "2468"}, headers=h).status_code == 429
+    assert api.post("/me/pin/disable", json={"pin": "2468"}, headers=h).status_code == 429
 
 
 def test_locked_journal_hides_everything(api):
@@ -632,6 +674,31 @@ def test_photos(api):
     assert api.get(f"/days?start={d}&end={d}").json()[0]["photos"] == 5
     assert api.get("/me/export").json()["photos"][0]["data_url"].startswith("data:image/webp;base64,")
     assert api.get(f"/days/{d}/memories").status_code == 200
+
+
+def test_photo_size_is_checked_before_decoding(api, monkeypatch):
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1_000_000)
+    d = today().isoformat()
+    # Between one and two times the limit Pillow only warns and decodes it anyway.
+    assert api.post(f"/days/{d}/photos", content=jpeg(1100, 1000)).status_code == 422
+    assert api.post(f"/days/{d}/photos", content=jpeg(1000, 1000)).status_code == 201
+
+
+def test_photo_space_is_capped_per_account(api, monkeypatch):
+    old_day = (today() - timedelta(days=400)).isoformat()  # adding photos to old days is fine
+    first = api.post(f"/days/{old_day}/photos", content=jpeg(50, 50)).json()
+    monkeypatch.setattr(main, "PHOTO_SPACE", len(api.get(f"/photos/{first['id']}").content) + 10)
+    full = api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50))
+    assert full.status_code == 507 and "full" in full.json()["detail"]
+    assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50), headers=stranger(api)).status_code == 201
+    api.delete(f"/photos/{first['id']}")
+    assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50)).status_code == 201
+
+
+def test_photo_uploads_are_rate_limited(api):
+    for _ in range(60):
+        assert api.post(f"/days/{today().isoformat()}/photos", content=b"not a photo").status_code == 422
+    assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50)).status_code == 429
 
 # --- the real SDK call shape, against a fake HTTP server (no API key needed) ---
 
@@ -745,3 +812,70 @@ def test_voice_note_becomes_text(api, monkeypatch):
     assert heard == [b"audio", b"noise"]  # the oversized one never reached Whisper
     del api.headers["Authorization"]
     assert api.post("/transcribe", content=b"audio").status_code == 401
+
+
+def wav(seconds: float) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\0\0" * int(seconds * 8000))
+    return out.getvalue()
+
+
+def test_long_voice_notes_are_refused_before_whisper_runs(monkeypatch):
+    heard = []
+
+    def whisper(audio, vad_filter):
+        heard.append(audio)
+        return iter([SimpleNamespace(text=" Hello there. ")]), SimpleNamespace(duration=99)
+
+    monkeypatch.setattr(voice, "_model", lambda: SimpleNamespace(transcribe=whisper))
+    monkeypatch.setattr(voice, "MAX_SECONDS", 2)
+    with pytest.raises(voice.Unusable):
+        voice.transcribe(wav(3))
+    assert heard == []  # decoding stopped at 2 seconds; Whisper never got it
+    assert voice.transcribe(wav(1)) == "Hello there."
+    assert heard[0].dtype == "float32" and len(heard[0]) == 16000  # one second at 16 kHz
+    for unusable in (b"not audio", jpeg(8, 8)):  # the photo has no audio stream at all
+        with pytest.raises(voice.Unusable):
+            voice.transcribe(unusable)
+
+
+# --- request size ---
+
+
+def chunked_post(path: str, chunks: int, headers: dict) -> tuple[int, int]:
+    """POSTs `chunks` 1 MB chunks with no content-length straight to the app; returns (status, chunks it read)."""
+    read, status = 0, None
+
+    async def receive():
+        nonlocal read
+        read += 1
+        return {"type": "http.request", "body": b"x" * 1024 * 1024, "more_body": read < chunks}
+
+    async def send(message):
+        nonlocal status
+        status = message.get("status", status)
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+             "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "", "client": ("127.0.0.1", 1),
+             "server": ("test", 80), "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()]}
+    asyncio.run(main.app(scope, receive, send))
+    return status, read
+
+
+def test_request_bodies_are_cut_off_at_the_limit_even_without_a_content_length(api, monkeypatch):
+    big_json = b'{"email": "' + b"x" * main.MAX_BODY_BYTES + b'", "password": "x"}'
+    assert api.post("/auth/login", content=big_json, headers={"content-type": "application/json"}).status_code == 413
+    # Chunked: reading stops one chunk past the limit instead of taking in all 20 MB first.
+    assert chunked_post("/auth/login", 20, {"content-type": "application/json"}) == (413, 2)
+    auth = {"authorization": api.headers["Authorization"]}
+    assert chunked_post(f"/days/{today().isoformat()}/photos", 30, auth) == (413, 13)
+    assert chunked_post("/transcribe", 30, auth) == (413, 6)
+    # Photos and voice notes keep their own, bigger limits.
+    padded = jpeg(50, 50) + b"\0" * 2 * main.MAX_BODY_BYTES  # bytes after the end of a JPEG are ignored
+    assert api.post(f"/days/{today().isoformat()}/photos", content=padded).status_code == 201
+    monkeypatch.setattr(voice, "transcribe", lambda audio: f"{len(audio)} bytes")
+    assert api.post("/transcribe", content=b"x" * 2 * main.MAX_BODY_BYTES).status_code == 200

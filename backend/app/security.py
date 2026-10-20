@@ -5,7 +5,7 @@ import secrets
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import deque
 
 import jwt
 from argon2 import PasswordHasher
@@ -115,18 +115,26 @@ class Limiter:
     """
 
     def __init__(self) -> None:
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: dict[str, tuple[int, deque[float]]] = {}  # key -> (window, hit times)
         self._lock = threading.Lock()
+        self._swept = time.monotonic()
 
-    def check(self, key: str, limit: int, window_seconds: int) -> None:
-        cutoff = time.monotonic() - window_seconds
+    def check(self, key: str, limit: int, window_seconds: int,
+              detail: str = "Too many requests. Try again shortly.") -> None:
+        now = time.monotonic()
+        cutoff = now - window_seconds
         with self._lock:
-            hits = self._hits[key]
+            if now - self._swept > 60:
+                # Once a minute, forget keys whose hits have all expired, so one-off IPs and emails don't stay forever.
+                # ponytail: a full scan under the lock; fine for a few hundred thousand keys, Redis TTLs beyond that
+                self._swept = now
+                self._hits = {k: (w, h) for k, (w, h) in self._hits.items() if h and h[-1] >= now - w}
+            hits = self._hits.setdefault(key, (window_seconds, deque()))[1]
             while hits and hits[0] < cutoff:
                 hits.popleft()
             if len(hits) >= limit:
                 retry = int(hits[0] - cutoff) + 1
-                raise HTTPException(429, "Too many requests. Try again shortly.", headers={"Retry-After": str(retry)})
+                raise HTTPException(429, detail, headers={"Retry-After": str(retry)})
             hits.append(time.monotonic())
 
     def clear(self) -> None:

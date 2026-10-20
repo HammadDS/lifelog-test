@@ -24,7 +24,7 @@ from app.security import (access_token, check_password, digest, hash_password, l
 log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-MAX_FAILED_LOGINS, LOCKOUT = 10, timedelta(minutes=15)
+SLOW_DOWN = "Too many attempts. Try again in a few minutes, or reset your password."
 VERIFY_FOR, RESET_FOR = timedelta(days=2), timedelta(minutes=30)
 
 
@@ -177,11 +177,11 @@ def signup(body: SignupIn, request: Request, background: BackgroundTasks):
                         name=(body.name or "").strip() or None, timezone=_valid_timezone(body.timezone))
             s.add(user)
             s.flush()
-            token = _email_token(s, user.id, "verify", VERIFY_FOR)
+            mail.verify_email(s, email, user.name or "", _email_token(s, user.id, "verify", VERIFY_FOR))
             result = _issue(s, user, ip, ua)
     except IntegrityError:  # two signups for the same email at the same moment
         raise HTTPException(409, "An account with that email already exists. Sign in instead.")
-    background.add_task(mail.verify_email, email, user.name or "", token)
+    background.add_task(mail.deliver)
     return result
 
 
@@ -189,27 +189,21 @@ def signup(body: SignupIn, request: Request, background: BackgroundTasks):
 def login(body: LoginIn, request: Request):
     ip, ua = client(request)
     email = body.email.strip().lower()
+    # Throttled per IP and email, never by locking the account: a stranger failing on purpose can't keep the owner out.
     limiter.check(f"login-ip:{ip}", 20, 300)
-    limiter.check(f"login-email:{email}", 10, 300)
+    limiter.check(f"login:{ip}:{email}", 10, 900, SLOW_DOWN)
     with Session.begin() as s:
         user = s.scalar(select(User).where(User.email == email).with_for_update())
-        if user and user.locked_until and user.locked_until > now():
-            outcome = "locked"
-        elif check_password(body.password, user.password_hash if user else None):
-            user.failed_logins, user.locked_until = 0, None
-            if needs_rehash(user.password_hash):
-                user.password_hash = hash_password(body.password)
-            return _issue(s, user, ip, ua)
-        else:
-            if user:  # count misses, and pause the account after too many
-                user.failed_logins += 1
-                if user.failed_logins >= MAX_FAILED_LOGINS:
-                    user.failed_logins, user.locked_until = 0, now() + LOCKOUT
-                    log.warning("account %s paused after repeated failed sign-ins", user.id)
-            outcome = "wrong"
-    if outcome == "locked":
-        raise HTTPException(429, "Too many attempts. Try again in a few minutes, or reset your password.")
-    raise HTTPException(401, "Email or password is wrong.")
+        # Guesses spread over many IPs meet a looser cap per email, which a device that signed in to it before skips.
+        known = user is not None and s.scalar(
+            select(AuthSession.id).where(AuthSession.user_id == user.id, AuthSession.ip == ip).limit(1)) is not None
+        if not known:
+            limiter.check(f"login-email:{email}", 50, 3600, SLOW_DOWN)
+        if not check_password(body.password, user.password_hash if user else None):
+            raise HTTPException(401, "Email or password is wrong.")
+        if needs_rehash(user.password_hash):
+            user.password_hash = hash_password(body.password)
+        return _issue(s, user, ip, ua)
 
 
 @router.post("/refresh")
@@ -297,9 +291,8 @@ def resend_verification(background: BackgroundTasks, auth: Auth = Depends(signed
         user = s.get(User, auth.user_id)
         if user.email_verified_at:
             return
-        token = _email_token(s, user.id, "verify", VERIFY_FOR)
-        email, name = user.email, user.name or ""
-    background.add_task(mail.verify_email, email, name, token)
+        mail.verify_email(s, user.email, user.name or "", _email_token(s, user.id, "verify", VERIFY_FOR))
+    background.add_task(mail.deliver)
 
 
 @router.post("/forgot", status_code=202)
@@ -311,9 +304,9 @@ def forgot(body: EmailIn, request: Request, background: BackgroundTasks):
     limiter.check(f"forgot-email:{email}", 3, 3600)
     with Session.begin() as s:
         user = s.scalar(select(User).where(User.email == email))
-        token = _email_token(s, user.id, "reset", RESET_FOR) if user else None
-    if token:
-        background.add_task(mail.reset_password, email, token)
+        if user:
+            mail.reset_password(s, email, _email_token(s, user.id, "reset", RESET_FOR))
+    background.add_task(mail.deliver)
     return {"detail": "If that email has an account, a reset link is on its way."}
 
 
@@ -327,11 +320,12 @@ def reset(body: ResetIn, request: Request, background: BackgroundTasks):
         user = s.get(User, row.user_id, with_for_update=True)
         if problem := password_problem(body.password, user.email):
             raise HTTPException(422, problem)
-        user.password_hash, user.failed_logins, user.locked_until = hash_password(body.password), 0, None
+        user.password_hash = hash_password(body.password)
         user.email_verified_at = user.email_verified_at or now()  # they just proved they read that inbox
         revoke_sessions(s, user.id)
-        result, email = _issue(s, user, ip, ua), user.email
-    background.add_task(mail.password_changed, email)
+        mail.password_changed(s, user.email)
+        result = _issue(s, user, ip, ua)
+    background.add_task(mail.deliver)
     return result
 
 
@@ -347,8 +341,8 @@ def change_password(body: PasswordChangeIn, background: BackgroundTasks, auth: A
             raise HTTPException(422, problem)
         user.password_hash = hash_password(body.new)
         revoke_sessions(s, user.id, keep=auth.session_id)  # other devices sign in again with the new password
-        email = user.email
-    background.add_task(mail.password_changed, email)
+        mail.password_changed(s, user.email)
+    background.add_task(mail.deliver)
 
 
 def confirm_password(user_id: int, password: str) -> None:

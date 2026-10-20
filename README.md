@@ -18,7 +18,8 @@ Other targets: `make backend` / `make web` (foreground), `make test`, `make e2e`
 `make recall`, `make logs`, `make psql`, `make profile`.
 
 Locally, emails (verification, password reset) are not sent; they land in an outbox table, readable at
-`http://127.0.0.1:8008/dev/outbox?email=you@example.com` (dev only).
+`http://127.0.0.1:8008/dev/outbox?email=you@example.com` (dev only). With SMTP set up, every email still goes into that
+table first and is deleted once the mail server takes it; a failed send is retried every minute, up to 12 times.
 
 ## What's in it
 
@@ -41,8 +42,9 @@ Locally, emails (verification, password reset) are not sent; they land in an out
   "sign out everywhere" and password changes take effect immediately.
 - Tokens live in httpOnly, SameSite=Lax cookies on the Next.js server (`web/proxy.ts` refreshes them); the browser
   never sees one, and never talks to the backend directly.
-- Rate limits on every endpoint, stricter on sign-in, sign-up, reset and chat; accounts pause after 10 wrong
-  passwords. Deleting the account or removing the passcode asks for the password again.
+- Rate limits on every endpoint, stricter on sign-in, sign-up, reset and chat. Sign-in is throttled per IP and email,
+  never by locking the account, so a stranger can't keep the owner out. Deleting the account or removing the passcode
+  asks for the password again.
 - Security headers (CSP, frame denial, nosniff, referrer and permissions policies, HSTS in production), generic
   error messages with a request id, health checks at `/healthz` and `/readyz`.
 - The in-memory rate limiter is per process: run one backend instance, or move it to Redis before scaling out.
@@ -61,8 +63,9 @@ passes only that last entry to the backend, so per-IP rate limits see the real v
 own address. Let clients reach `web` only through the proxy (firewall port 3000, or publish it as
 `127.0.0.1:3000:3000` when the proxy runs on the same host): anyone who reaches it directly can write that header.
 Without a proxy setting the header, every visitor shows up as one address and they all share one set of IP limits.
-The backend refuses to start in production without a strong `JWT_SECRET`, an SMTP
-server, or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
+Any `APP_ENV` other than `development` counts as production, and the backend then
+refuses to start without a strong `JWT_SECRET`, an SMTP server, its own `DATABASE_URL` and an `https://` `APP_URL`,
+or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
 into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one. So is
 the recall model (multilingual-e5-small, about 490 MB); `--build-arg RECALL_MODEL=model_qint8_avx512_vnni.onnx` is a
 quarter of the size (see `app/config.py` first).

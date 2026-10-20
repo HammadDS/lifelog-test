@@ -223,6 +223,12 @@ const isPin = (v: unknown): v is string => typeof v === "string" && /^\d{4,8}$/.
 // Only same-site paths, so the lock screen can't be used to bounce people elsewhere.
 const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/]*$/.test(v) ? v : "/journal");
 
+/** Too many wrong passcodes: the backend says whether to wait or to use the account password now. */
+async function tooManyTries(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+  return typeof body?.detail === "string" ? body.detail : "Too many tries. Wait a few minutes, then try again.";
+}
+
 export async function unlock(pin: unknown, next: unknown): Promise<Result> {
   if (!isPin(pin)) return { ok: false, error: "Passcodes are 4 to 8 digits." };
   const result = await attempt<object>(async () => {
@@ -231,7 +237,7 @@ export async function unlock(pin: unknown, next: unknown): Promise<Result> {
       await setUnlock(((await res.json()) as { unlock: string | null }).unlock);
       return { ok: true };
     }
-    if (res.status === 429) return { ok: false, error: "Too many tries. Wait a few minutes, then try again." };
+    if (res.status === 429) return { ok: false, error: await tooManyTries(res) };
     if (res.status === 401) return { ok: false, error: "This device isn't signed in to a journal." };
     return { ok: false, error: "That passcode is wrong." };
   });
@@ -244,6 +250,7 @@ export async function setPin(pin: unknown, current?: unknown): Promise<Result> {
   if (current !== undefined && !isPin(current)) return { ok: false, error: "The current passcode is wrong." };
   return attempt(async () => {
     const res = await write("/me/pin", "PUT", current === undefined ? { pin } : { pin, current });
+    if (res.status === 429) return { ok: false, error: await tooManyTries(res) };
     if (!res.ok) return { ok: false, error: res.status === 403 ? "The current passcode is wrong." : "Couldn't save. Try again." };
     await setUnlock(((await res.json()) as { unlock: string }).unlock);
     refresh();
@@ -255,6 +262,7 @@ export async function disablePin(pin: unknown): Promise<Result> {
   if (!isPin(pin)) return { ok: false, error: "That passcode is wrong." };
   return attempt(async () => {
     const res = await write("/me/pin/disable", "POST", { pin });
+    if (res.status === 429) return { ok: false, error: await tooManyTries(res) };
     if (!res.ok) return { ok: false, error: res.status === 403 ? "That passcode is wrong." : "Couldn't save. Try again." };
     await setUnlock(null);
     refresh();
@@ -302,6 +310,8 @@ export async function addPhoto(day: unknown, form: FormData): Promise<Result<{ p
     }
     if (res.status === 409) return { ok: false, error: "That's six photos already, the most for one day." };
     if (res.status === 422) return { ok: false, error: "That file isn't a photo Lifelog can read." };
+    if (res.status === 429) return { ok: false, error: "That's a lot of photos at once. Try again in a while." };
+    if (res.status === 507) return { ok: false, error: "Your photo space is full. Delete some photos to add new ones." };
     return { ok: false, error: "Couldn't add the photo. Try again." };
   });
 }

@@ -7,8 +7,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,
 
 from app.config import DATABASE_URL
 
-# pool_pre_ping drops dead connections after a database restart; statement_timeout stops runaway queries.
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=20,
+# pool_pre_ping drops dead connections after a database restart; statement_timeout stops runaway queries;
+# hide_parameters keeps query values (journal text, emails, password hashes) out of error messages and so the logs.
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=20, hide_parameters=True,
                        connect_args={"options": "-c statement_timeout=15000"})
 Session = sessionmaker(engine, expire_on_commit=False)
 
@@ -27,6 +28,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lowercased
     password_hash: Mapped[str] = mapped_column(String(200))  # argon2id
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Unused since sign-in is throttled per IP and email instead of locking the account (auth.login); drop them in a
+    # migration once no running backend reads them.
     failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -69,7 +72,8 @@ class EmailToken(Base):
 
 
 class OutboxEmail(Base):
-    """Emails written while no SMTP server is configured (local dev), so links can still be followed."""
+    """Every outgoing email, written before it is sent so a restart or a mail server error can't lose it (see mail.py).
+    Sent ones are deleted. Without SMTP (local dev) nothing is sent: this table is the inbox, see /dev/outbox."""
 
     __tablename__ = "outbox"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -77,6 +81,7 @@ class OutboxEmail(Base):
     subject: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")  # failed sends so far
 
 
 class Interest(Base):

@@ -1,18 +1,25 @@
+import logging
+import os
 import re
 import ssl
+import subprocess
+import sys
 import threading
 import time
 from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 
 import jwt
 import pytest
 from anyio import to_thread
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import DBAPIError
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from app import config, mail, main, security, voice
-from app.db import AuthSession, Lock, Session, User, now
+from app import auth, config, mail, main, security, voice
+from app.db import AuthSession, Lock, OutboxEmail, Session, User, now
 from app.security import access_token, limiter
 from conftest import PASSWORD, bearer, say, signup
 
@@ -82,17 +89,34 @@ def test_login_gives_the_same_answer_for_unknown_email_and_wrong_password(client
     assert ok.status_code == 200 and ok.json()["user"]["email"] == "real@example.com"
 
 
-def test_repeated_wrong_passwords_pause_the_account(client, monkeypatch):
+def from_ip(ip: str) -> TestClient:
+    return TestClient(main.app, client=(ip, 50000))
+
+
+def test_wrong_passwords_slow_down_the_guesser_not_the_owner(client):
     signup(client, email="target@example.com")
+    guesser = from_ip("203.0.113.7")
     for i in range(10):
-        limiter.clear()  # isolate the account lockout from the per-IP limit
-        assert client.post("/auth/login", json={"email": "target@example.com", "password": f"guess {i}"}).status_code == 401
-    limiter.clear()
-    paused = client.post("/auth/login", json={"email": "target@example.com", "password": PASSWORD})
-    assert paused.status_code == 429  # even the right password waits
-    with Session.begin() as s:
-        s.scalar(select(User).where(User.email == "target@example.com")).locked_until = now() - timedelta(seconds=1)
-    assert client.post("/auth/login", json={"email": "target@example.com", "password": PASSWORD}).status_code == 200
+        assert guesser.post("/auth/login", json={"email": "target@example.com", "password": f"guess {i}"}).status_code == 401
+    paused = guesser.post("/auth/login", json={"email": "target@example.com", "password": PASSWORD})
+    assert paused.status_code == 429 and "reset your password" in paused.json()["detail"]  # even the right one waits
+    # The account itself isn't locked: the owner, somewhere else, still gets in.
+    assert from_ip("198.51.100.1").post("/auth/login", json={"email": "target@example.com", "password": PASSWORD}).status_code == 200
+
+
+def test_guesses_from_many_ips_meet_a_cap_the_owners_devices_skip(client, monkeypatch):
+    monkeypatch.setattr(auth, "check_password", lambda password, stored: stored is not None and password == PASSWORD)
+    signup(client, email="popular@example.com")  # signed in from this client's IP
+    for i in range(50):
+        wrong = from_ip(f"203.0.113.{i}").post("/auth/login", json={"email": "popular@example.com", "password": "guess"})
+        assert wrong.status_code == 401
+    right = {"email": "popular@example.com", "password": PASSWORD}
+    assert from_ip("198.51.100.9").post("/auth/login", json=right).status_code == 429  # a new place waits
+    assert client.post("/auth/login", json=right).status_code == 200  # a device that signed in before doesn't
+    ghost = {"email": "nobody-here@example.com", "password": "guess"}
+    for i in range(50):
+        from_ip(f"192.0.2.{i}").post("/auth/login", json=ghost)
+    assert from_ip("198.51.100.9").post("/auth/login", json=ghost).status_code == 429  # same answer without an account
 
 
 # --- access tokens ---
@@ -265,9 +289,60 @@ def test_smtp_checks_the_mail_servers_certificate(monkeypatch):
 
     monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.com")
     monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
-    mail.send("sam@example.com", "Hi", "Hello")
+    assert mail._smtp("sam@example.com", "Hi", "Hello")
     assert seen["to"] == "sam@example.com"
     assert seen["context"].verify_mode == ssl.CERT_REQUIRED and seen["context"].check_hostname
+
+
+def test_emails_are_kept_until_the_mail_server_takes_them(client, monkeypatch):
+    sent, server_up = [], [False]
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            if not server_up[0]:
+                raise ConnectionRefusedError(host)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def starttls(self, **kwargs):
+            pass
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, message):
+            sent.append((message["To"], message["Subject"]))
+
+    with Session.begin() as s:
+        s.execute(delete(OutboxEmail))  # earlier tests' emails went to the dev outbox; this one has a mail server
+    monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
+    signup(client, email="durable@example.com")  # the send right after the request fails: the server is down
+    with Session() as s:
+        [queued] = s.scalars(select(OutboxEmail)).all()
+    assert (queued.to, queued.attempts, sent) == ("durable@example.com", 1, [])
+    server_up[0] = True
+    mail.deliver()  # what the retry loop runs every minute, also after a restart
+    mail.deliver()
+    assert sent == [("durable@example.com", "Confirm your email for Lifelog")]  # once
+    with Session() as s:
+        assert s.scalars(select(OutboxEmail)).all() == []  # sent ones don't keep their link in the database
+
+
+def test_queued_emails_are_retried_in_the_background(monkeypatch):
+    runs = []
+    monkeypatch.setattr(mail, "RETRY_EVERY", 0.01)
+    monkeypatch.setattr(mail, "deliver", lambda: runs.append(1))
+    with TestClient(main.app):
+        for _ in range(100):
+            if len(runs) >= 2:
+                break
+            time.sleep(0.05)
+    assert len(runs) >= 2
 
 
 def test_forgotten_passcode_is_removed_with_the_account_password(api):
@@ -354,6 +429,50 @@ def test_password_hashing_runs_a_few_at_a_time(monkeypatch):
     for t in threads:
         t.join()
     assert 1 <= peak <= 4
+
+
+def run_backend(code: str, env: dict) -> subprocess.CompletedProcess:
+    """Runs `code` in a fresh interpreter, so the settings are read again, from `env` alone."""
+    settings = ("APP_ENV", "DATABASE_URL", "APP_URL", "JWT_SECRET", "SMTP_HOST", "CLAUDE_CMD")
+    clean = {k: v for k, v in os.environ.items() if k not in settings}
+    return subprocess.run([sys.executable, "-c", code], env=clean | env, capture_output=True, text=True,
+                          cwd=Path(__file__).parent.parent)
+
+
+def test_only_development_gets_dev_routes_and_production_refuses_dev_defaults():
+    staging = {"APP_ENV": "staging", "JWT_SECRET": "x" * 40, "SMTP_HOST": "smtp.example.com",
+               "DATABASE_URL": "postgresql+psycopg://lifelog:secret@db:5432/lifelog", "APP_URL": "https://lifelog.example"}
+    # Reset links for any email, and the map of the API: neither exists outside development.
+    paths = ["/dev/outbox?email=someone@example.com", "/docs", "/openapi.json"]
+    started = run_backend("from fastapi.testclient import TestClient; from app import main; c = TestClient(main.app); "
+                          f"print([c.get(p).status_code for p in {paths}])", staging)
+    assert started.returncode == 0 and started.stdout.strip() == "[404, 404, 404]", started.stderr
+    refused = run_backend("import app.config", {**staging, "APP_ENV": "prod", "APP_URL": "http://lifelog.example",
+                                                "DATABASE_URL": config.DEV_DATABASE_URL})
+    assert refused.returncode != 0 and "Refusing to start" in refused.stderr
+    assert "DATABASE_URL" in refused.stderr and "APP_URL" in refused.stderr
+
+
+def test_rate_limiter_forgets_keys_once_their_window_has_passed(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(security, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    limits = security.Limiter()
+    for i in range(1000):  # one-off visitors
+        limits.check(f"ip:10.0.{i // 256}.{i % 256}", 600, 60)
+    limits.check("signup:10.9.9.9", 5, 3600)
+    clock[0] += 61
+    limits.check("ip:10.1.1.1", 600, 60)  # the first check a minute later clears out the expired ones
+    assert set(limits._hits) == {"signup:10.9.9.9", "ip:10.1.1.1"}  # the hour-long window still counts
+
+
+def test_logs_leave_out_query_values_and_search_words():
+    with pytest.raises(DBAPIError) as failed, Session() as s:
+        s.execute(text("SELECT 1 / 0 WHERE :entry <> ''"), {"entry": "a line from my journal"})
+    assert "a line from my journal" not in str(failed.value)  # the error (and so the log) has the SQL, not the values
+    line = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                             ("10.0.0.1:5000", "GET", "/search?q=my+secret", "1.1", 200), None)
+    assert logging.getLogger("uvicorn.access").filter(line)
+    assert line.getMessage() == '10.0.0.1:5000 - "GET /search HTTP/1.1" 200'
 
 
 def test_unexpected_errors_are_generic_and_carry_a_request_id(fake_llm, monkeypatch):

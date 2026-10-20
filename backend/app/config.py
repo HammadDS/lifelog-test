@@ -6,9 +6,12 @@ import sys
 from datetime import timedelta
 
 ENV = os.environ.get("APP_ENV", "development")
-PRODUCTION = ENV == "production"
+# Only an explicit "development" gets the dev conveniences (/dev/outbox, /docs, a temporary JWT key, the local
+# database); anything else, "prod" or "staging" included, gets production's checks.
+PRODUCTION = ENV != "development"
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://buddy:buddy@localhost:5434/buddy")
+DEV_DATABASE_URL = "postgresql+psycopg://buddy:buddy@localhost:5434/buddy"
+DATABASE_URL = os.environ.get("DATABASE_URL", DEV_DATABASE_URL)
 APP_URL = os.environ.get("APP_URL", "http://localhost:3000")  # links in emails point here
 
 # JWT signing. JWT_PREVIOUS_SECRET keeps tokens signed before a key rotation valid until they expire.
@@ -42,6 +45,10 @@ if PRODUCTION:
         problems.append("CLAUDE_CMD runs Claude on a personal login and must not serve users; use ANTHROPIC_API_KEY")
     if not SMTP_HOST:
         problems.append("SMTP_HOST is required so verification and reset emails actually send")
+    if DATABASE_URL == DEV_DATABASE_URL:
+        problems.append("DATABASE_URL must be set; the default is the local dev database and its password")
+    if not APP_URL.startswith("https://"):
+        problems.append("APP_URL must be the site's https:// address; links in emails point there")
     if problems:
         sys.exit("Refusing to start: " + "; ".join(problems))
 elif not JWT_SECRET:

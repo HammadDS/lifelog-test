@@ -4,6 +4,7 @@ import calendar
 import hashlib
 import hmac
 import io
+import json
 import logging
 import os
 import re
@@ -11,20 +12,23 @@ import secrets
 import threading
 import uuid
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NoReturn
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import anyio
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, StreamingResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
+from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app import auth, config, llm, notify, recall, voice
+from app import auth, config, llm, mail, notify, recall, voice
 from app.auth import any_user, confirm_password, current_user
 from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Notification,
                     OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
@@ -32,19 +36,45 @@ from app.security import digest, limiter
 
 log = logging.getLogger("uvicorn.error")  # shows up in the server log next to uvicorn's own lines
 
+
+def _without_query(record: logging.LogRecord) -> bool:
+    """uvicorn's access log line, minus the query string: ?q= on /search is words from someone's journal."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(a.split("?", 1)[0] if isinstance(a, str) and a.startswith("/") else a for a in record.args)
+    return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_without_query)
+
 DAILY_LIMIT = 200
 HISTORY = 20  # messages sent to the model; older context lives in the profile
 MOODS = {1: "rough", 2: "low", 3: "okay", 4: "good", 5: "great"}
 DEFAULT_ACTIVITIES = ["work", "exercise", "friends", "family", "reading", "outdoors", "rest", "learning"]
 UNLOCK_FOR = timedelta(hours=12)  # an unlocked session lasts this long at most
-MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause
+MAX_TRIES, BLOCK_FOR = 5, timedelta(minutes=5)  # wrong passcodes before a pause; each pause doubles
+PIN_ROUNDS = 3  # rounds of MAX_TRIES misses, then only the account password helps (POST /me/pin/reset)
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTOS_PER_DAY = 6
+PHOTO_SPACE = 1024**3  # per account, counted after re-encoding (about 3,000 photos)
 MAX_VOICE_BYTES = 5 * 1024 * 1024
 WHISPER = threading.BoundedSemaphore(2)  # voice notes transcribing at once; each keeps several CPU cores busy
 THREADS = 100  # worker threads for sync endpoints (AnyIO's default is 40)
+MAX_BODY_BYTES = 1024 * 1024  # any other request body (JSON); photos and voice notes have their own limits
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+
+
+async def _deliver_mail() -> None:
+    """Every minute, sends what a mail server outage or a restart left in the outbox."""
+    # ponytail: an in-process loop is the mail worker (SKIP LOCKED makes several safe); move it to a real worker or the
+    # mail provider's API with its own retries when there is a lot of mail
+    while True:
+        await asyncio.sleep(mail.RETRY_EVERY)
+        try:
+            await run_in_threadpool(mail.deliver)
+        except Exception:
+            log.exception("email delivery run failed")
 
 
 @asynccontextmanager
@@ -54,7 +84,9 @@ async def lifespan(app: FastAPI):
     # ponytail: one process, since the rate limiter lives in its memory, so about THREADS slow calls still fill it.
     # Upgrade path: a Redis limiter, then several workers, then Whisper as its own service.
     anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
+    task = asyncio.create_task(_deliver_mail())
     yield
+    task.cancel()
 
 
 # Schema changes go through Alembic (backend/migrations); the app never creates tables itself.
@@ -62,6 +94,9 @@ app = FastAPI(title="Lifelog API", docs_url=None if config.PRODUCTION else "/doc
               openapi_url=None if config.PRODUCTION else "/openapi.json", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(notify.router)
+# Counts the bytes as they arrive and answers 413 once past the limit, so a chunked body (no content-length) can't
+# fill memory before anything checks it. Photos and voice notes raise it on their own routes, see _allow_body.
+app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_BODY_BYTES)
 
 
 @app.middleware("http")
@@ -213,20 +248,38 @@ def update_me(body: MeIn, user_id: int = Depends(current_user)):
 
 @app.get("/me/export")
 def export(user_id: int = Depends(current_user)):
+    """Everything as one JSON document, written while it is read: a year of photos never sits in memory at once."""
     limiter.check(f"export:{user_id}", 5, 3600)
-    with Session() as s:
-        convos = s.scalars(select(Conversation).where(Conversation.user_id == user_id).order_by(Conversation.id)).all()
-        entries = s.scalars(select(Entry).where(Entry.user_id == user_id).order_by(Entry.day)).all()
-        photos = s.scalars(select(Photo).where(Photo.user_id == user_id).order_by(Photo.id)).all()
-        return {
-            "account": me(user_id),
-            "memory": profile(user_id),
-            "conversations": [_conversation(c) for c in convos],
-            "journal": [_entry(e) for e in entries],
-            "reflections": reflections(user_id),
-            "photos": [{"day": p.day, "data_url": f"data:{p.mime};base64,{base64.b64encode(p.data).decode()}"}
-                       for p in photos],
-        }
+    return StreamingResponse(_export(user_id), media_type="application/json")
+
+
+def _export(user_id: int) -> Iterator[str]:
+    yield '{"account":' + _json(me(user_id)) + ',"memory":' + _json(profile(user_id))
+    with Session() as s:  # yield_per: rows come from a server-side cursor, a few at a time
+        convos = s.scalars(select(Conversation).where(Conversation.user_id == user_id).order_by(Conversation.id)
+                           .execution_options(yield_per=20))
+        yield from _json_list("conversations", map(_conversation, convos))
+        entries = s.scalars(select(Entry).where(Entry.user_id == user_id).order_by(Entry.day)
+                            .execution_options(yield_per=200))
+        yield from _json_list("journal", map(_entry, entries))
+        yield ',"reflections":' + _json(reflections(user_id))
+        photos = s.execute(select(Photo.day, Photo.mime, Photo.data).where(Photo.user_id == user_id).order_by(Photo.id)
+                           .execution_options(yield_per=1))
+        yield from _json_list("photos", (
+            {"day": p.day, "data_url": f"data:{p.mime};base64,{base64.b64encode(p.data).decode()}"} for p in photos))
+    yield "}"
+
+
+def _json(value) -> str:
+    """The JSON FastAPI would have sent for `value`."""
+    return json.dumps(jsonable_encoder(value), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def _json_list(key: str, items: Iterable) -> Iterator[str]:
+    yield f',"{key}":['
+    for i, item in enumerate(items):
+        yield ("," if i else "") + _json(item)
+    yield "]"
 
 
 # --- chats ---
@@ -589,24 +642,28 @@ def write_reflection(week: date, user_id: int = Depends(current_user)):
 def set_pin(body: PinIn, user_id: int = Depends(current_user)):
     """Turn the passcode on, or change it (needs the current one). Returns an unlock token for this session."""
     with Session.begin() as s:
-        lock = s.get(Lock, user_id)
-        if lock and not (body.current and _pin_ok(body.current, lock.pin_hash)):
-            raise HTTPException(403, "The current passcode is wrong")
-        if lock is None:
-            lock = Lock(user_id=user_id, pin_hash="")
-            s.add(lock)
-        lock.pin_hash, lock.failures, lock.blocked_until = _pin_hash(body.pin), 0, None
-        return {"unlock": _start_unlock(lock)}
+        lock = s.get(Lock, user_id, with_for_update=True)
+        outcome = _try_pin(lock, body.current or "") if lock else "ok"
+        if outcome == "ok":
+            if lock is None:
+                lock = Lock(user_id=user_id, pin_hash="")
+                s.add(lock)
+            lock.pin_hash, lock.failures, lock.blocked_until = _pin_hash(body.pin), 0, None
+            return {"unlock": _start_unlock(lock)}
+    _refuse_pin(outcome)
 
 
 @app.post("/me/pin/disable", status_code=204)
 def disable_pin(body: UnlockIn, user_id: int = Depends(current_user)):
     with Session.begin() as s:
-        lock = s.get(Lock, user_id)
-        if lock is not None and not _pin_ok(body.pin, lock.pin_hash):
-            raise HTTPException(403, "That passcode is wrong")
-        if lock is not None:
+        lock = s.get(Lock, user_id, with_for_update=True)
+        if lock is None:
+            return
+        outcome = _try_pin(lock, body.pin)
+        if outcome == "ok":
             s.delete(lock)
+            return
+    _refuse_pin(outcome)
 
 
 @app.post("/unlock")
@@ -615,20 +672,10 @@ def unlock(body: UnlockIn, user_id: int = Depends(any_user)):
         lock = s.get(Lock, user_id, with_for_update=True)
         if lock is None:
             return {"unlock": None}  # nothing to unlock
-        if lock.blocked_until and lock.blocked_until > now():
-            outcome = "blocked"
-        elif _pin_ok(body.pin, lock.pin_hash):
-            lock.failures = 0
+        outcome = _try_pin(lock, body.pin)
+        if outcome == "ok":
             return {"unlock": _start_unlock(lock)}
-        else:
-            # Count the miss and commit it before answering, so retries can't skip the pause.
-            lock.failures += 1
-            if lock.failures >= MAX_TRIES:
-                lock.failures, lock.blocked_until = 0, now() + BLOCK_FOR
-            outcome = "wrong"
-    if outcome == "blocked":
-        raise HTTPException(429, "Too many tries. Wait a few minutes.")
-    raise HTTPException(403, "That passcode is wrong")
+    _refuse_pin(outcome)
 
 
 @app.post("/me/pin/reset", status_code=204)
@@ -729,12 +776,18 @@ def tags(user_id: int = Depends(current_user)):
 @app.post("/days/{day}/photos", status_code=201)
 async def add_photo(day: date, request: Request, user_id: int = Depends(current_user)):
     """Raw image bytes in the body. Re-encoded as WebP, at most 2000px, without EXIF (so no GPS location)."""
-    if int(request.headers.get("content-length") or 0) > MAX_PHOTO_BYTES:
-        raise HTTPException(413, "Photos are up to 12 MB")
-    data = await request.body()
-    if len(data) > MAX_PHOTO_BYTES:
-        raise HTTPException(413, "Photos are up to 12 MB")
+    limiter.check(f"photo:{user_id}", 60, 3600)
+    data = await request.body()  # at most MAX_PHOTO_BYTES, see below
     return await run_in_threadpool(_save_photo, user_id, day, data)
+
+
+def _allow_body(path: str, max_bytes: int) -> None:
+    """A bigger body limit for one route, as Starlette's Route(max_body_size=...) does; FastAPI doesn't pass it on."""
+    route = next(r for r in app.routes if getattr(r, "path", None) == path)
+    route.app = RequestBodyLimitMiddleware(route.app, max_body_size=max_bytes)
+
+
+_allow_body("/days/{day}/photos", MAX_PHOTO_BYTES)
 
 
 @app.get("/photos/{photo_id}")
@@ -762,11 +815,7 @@ def delete_photo(photo_id: int, user_id: int = Depends(current_user)):
 async def transcribe(request: Request, user_id: int = Depends(current_user)):
     """Raw audio bytes from the browser's recorder. Returns the words for the message box; the audio is not kept."""
     limiter.check(f"voice:{user_id}", 10, 60)
-    if int(request.headers.get("content-length") or 0) > MAX_VOICE_BYTES:
-        raise HTTPException(413, "Voice notes are up to 5 MB")
-    data = await request.body()
-    if len(data) > MAX_VOICE_BYTES:
-        raise HTTPException(413, "Voice notes are up to 5 MB")
+    data = await request.body()  # at most MAX_VOICE_BYTES, see below
     if not WHISPER.acquire(blocking=False):
         raise HTTPException(503, "Lifelog is busy, try again in a moment", headers={"Retry-After": "5"})
     try:
@@ -775,6 +824,9 @@ async def transcribe(request: Request, user_id: int = Depends(current_user)):
         raise HTTPException(422, "That voice note couldn't be read") from e
     finally:
         WHISPER.release()
+
+
+_allow_body("/transcribe", MAX_VOICE_BYTES)
 
 
 # --- helpers ---
@@ -788,6 +840,30 @@ def _pin_hash(pin: str, salt: bytes | None = None) -> str:
 def _pin_ok(pin: str, stored: str) -> bool:
     salt = stored.split("$")[0]
     return hmac.compare_digest(_pin_hash(pin, bytes.fromhex(salt)), stored)
+
+
+def _try_pin(lock: Lock, pin: str) -> str:
+    """"ok", "wrong", "paused" or "password". Counts the miss on the row (loaded FOR UPDATE); callers commit it before
+    answering, so retries can't skip a pause. Unlocking, changing and turning off the passcode all count."""
+    if lock.failures >= MAX_TRIES * PIN_ROUNDS:
+        return "password"
+    if lock.blocked_until and lock.blocked_until > now():
+        return "paused"
+    if _pin_ok(pin, lock.pin_hash):
+        lock.failures = 0
+        return "ok"
+    lock.failures += 1
+    if lock.failures % MAX_TRIES == 0:
+        lock.blocked_until = now() + BLOCK_FOR * 2 ** (lock.failures // MAX_TRIES - 1)
+    return "wrong"
+
+
+def _refuse_pin(outcome: str) -> NoReturn:
+    if outcome == "password":
+        raise HTTPException(429, "Too many wrong passcodes. Use your account password to remove it.")
+    if outcome == "paused":
+        raise HTTPException(429, "Too many tries. Wait a few minutes, then try again.")
+    raise HTTPException(403, "That passcode is wrong")
 
 
 def _start_unlock(lock: Lock) -> str:
@@ -819,6 +895,9 @@ def _save_photo(user_id: int, day: date, data: bytes) -> dict:
         with Image.open(io.BytesIO(data)) as original:
             if original.format not in {"JPEG", "PNG", "WEBP", "GIF"}:
                 raise ValueError(original.format)
+            # Pillow itself only refuses twice MAX_IMAGE_PIXELS; the size is in the header, so check before decoding.
+            if original.width * original.height > Image.MAX_IMAGE_PIXELS:
+                raise ValueError("too many pixels")
             # Turn it upright first; re-encoding then drops all metadata, GPS location included.
             img = ImageOps.exif_transpose(original).convert("RGB")
         img.thumbnail((2000, 2000))
@@ -827,12 +906,15 @@ def _save_photo(user_id: int, day: date, data: bytes) -> dict:
     except (OSError, ValueError, Image.DecompressionBombError) as e:
         raise HTTPException(422, "That file isn't a photo Lifelog can read") from e
     with Session.begin() as s:
-        user = s.get(User, user_id)
+        user = s.get(User, user_id, with_for_update=True)  # one upload at a time per account, so the caps hold
         if day > _today(user) + timedelta(days=1):
             raise HTTPException(422, "That day hasn't happened yet")
         count = s.scalar(select(func.count()).select_from(Photo).where(Photo.user_id == user_id, Photo.day == day))
         if count >= PHOTOS_PER_DAY:
             raise HTTPException(409, f"Up to {PHOTOS_PER_DAY} photos a day")
+        used = s.scalar(select(func.coalesce(func.sum(func.length(Photo.data)), 0)).where(Photo.user_id == user_id))
+        if used + len(out.getvalue()) > PHOTO_SPACE:
+            raise HTTPException(507, "Your photo space is full. Delete some photos to add new ones.")
         photo = Photo(user_id=user_id, day=day, mime="image/webp", data=out.getvalue(), width=img.width, height=img.height)
         s.add(photo)
         s.flush()
