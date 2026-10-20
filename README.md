@@ -41,8 +41,9 @@ Locally, emails (verification, password reset) are not sent; they land in an out
   "sign out everywhere" and password changes take effect immediately.
 - Tokens live in httpOnly, SameSite=Lax cookies on the Next.js server (`web/proxy.ts` refreshes them); the browser
   never sees one, and never talks to the backend directly.
-- Rate limits on every endpoint, stricter on sign-in, sign-up, reset and chat; accounts pause after 10 wrong
-  passwords. Deleting the account or removing the passcode asks for the password again.
+- Rate limits on every endpoint, stricter on sign-in, sign-up, reset and chat. Sign-in is throttled per IP and email,
+  never by locking the account, so a stranger can't keep the owner out. Deleting the account or removing the passcode
+  asks for the password again.
 - Security headers (CSP, frame denial, nosniff, referrer and permissions policies, HSTS in production), generic
   error messages with a request id, health checks at `/healthz` and `/readyz`.
 - The in-memory rate limiter is per process: run one backend instance, or move it to Redis before scaling out.
