@@ -492,6 +492,24 @@ def test_weekly_reflection(api, fake_llm):
     assert "reflections" in api.get("/me/export").json()
 
 
+def test_entries_and_reflections_count_toward_the_daily_limit(api, monkeypatch):
+    monkeypatch.setattr(main, "DAILY_LIMIT", 2)
+    monday = today() - timedelta(days=today().weekday())
+    say(api, "Won a game at last")
+    assert api.post(f"/days/{today().isoformat()}/write").status_code == 200
+    assert api.post(f"/days/{today().isoformat()}/write").status_code == 429
+    assert api.post(f"/reflections/{monday.isoformat()}").status_code == 429
+    assert say(api, "And another").status_code == 429  # one budget for every model call
+
+
+def test_entries_and_reflections_are_rate_limited(api):
+    monday = today() - timedelta(days=today().weekday())
+    say(api, "Won a game at last")
+    for path in (f"/days/{today().isoformat()}/write", f"/reflections/{monday.isoformat()}"):
+        assert all(api.post(path).status_code in (200, 201) for _ in range(10))
+        assert api.post(path).status_code == 429
+
+
 # --- passcode lock ---
 
 

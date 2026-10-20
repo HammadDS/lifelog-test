@@ -262,12 +262,7 @@ def _say(conversation_id: int | None, text: str, background: BackgroundTasks, us
     with Session.begin() as s:
         user = s.get(User, user_id, with_for_update=True)
         history = _owned_conversation(s, user_id, conversation_id).transcript if conversation_id else []
-        today = now().date().isoformat()
-        if user.quota_day != today:
-            user.quota_day, user.messages_today = today, 0
-        if user.messages_today >= DAILY_LIMIT:
-            raise HTTPException(429, "Daily message limit reached")
-        user.messages_today += 1
+        _spend_quota(user)
         profile_text = _profile(s, user)
 
     user_msg = {"role": "user", "text": text, "at": now().isoformat()}
@@ -463,6 +458,7 @@ def update_day(day: date, body: DayIn, user_id: int = Depends(current_user)):
 @app.post("/days/{day}/write")
 def write_day(day: date, force: bool = False, user_id: int = Depends(current_user)):
     """Lifelog writes the day's entry from that day's chat. Never overwrites the user's own text unless forced."""
+    limiter.check(f"write:{user_id}", 10, 60)
     with Session() as s:
         user = s.get(User, user_id)
         messages = _messages_by_day(s, user, day, day).get(day, [])
@@ -472,6 +468,8 @@ def write_day(day: date, force: bool = False, user_id: int = Depends(current_use
             raise HTTPException(409, "You wrote this one yourself")
     if not messages and not notes:
         raise HTTPException(422, "Nothing to write from yet")
+    with Session.begin() as s:
+        _spend_quota(s.get(User, user_id, with_for_update=True))
     try:
         text = llm.write_entry(day.strftime("%A %d %B %Y"), notes, [m for m in messages if m["role"] == "user"])
     except llm.Unavailable as e:
@@ -527,6 +525,7 @@ def write_reflection(week: date, user_id: int = Depends(current_user)):
     """Lifelog's look back at the week starting on `week` (a Monday). Writing it again replaces it."""
     if week.weekday() != 0:
         raise HTTPException(422, "Weeks start on a Monday")
+    limiter.check(f"reflect:{user_id}", 10, 60)
     end = week + timedelta(days=6)
     with Session() as s:
         user = s.get(User, user_id)
@@ -545,6 +544,8 @@ def write_reflection(week: date, user_id: int = Depends(current_user)):
             lines.append(f"{d:%A %d %B}: {notes} {body}".strip())
     if not lines:
         raise HTTPException(422, "Nothing in your journal that week yet")
+    with Session.begin() as s:
+        _spend_quota(s.get(User, user_id, with_for_update=True))
     try:
         content = llm.reflect(f"{week:%d %B} to {end:%d %B %Y}", "\n".join(lines))
     except llm.Unavailable as e:
@@ -814,6 +815,16 @@ def _save_photo(user_id: int, day: date, data: bytes) -> dict:
 
 def _today(user: User) -> date:
     return now().astimezone(ZoneInfo(user.timezone)).date()
+
+
+def _spend_quota(user: User) -> None:
+    """One paid model call (chat, entry or reflection) against the daily limit. `user` must be locked for update."""
+    today = now().date().isoformat()
+    if user.quota_day != today:
+        user.quota_day, user.messages_today = today, 0
+    if user.messages_today >= DAILY_LIMIT:
+        raise HTTPException(429, "Daily message limit reached")
+    user.messages_today += 1
 
 
 def _messages_by_day(s, user: User, start: date, end: date) -> dict[date, list[dict]]:
