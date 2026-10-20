@@ -2,6 +2,7 @@
 
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from app import config
@@ -22,7 +23,7 @@ def send(to: str, subject: str, body: str) -> None:
     message.set_content(body)
     try:
         with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=15) as smtp:
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())  # without a context, the certificate goes unchecked
             if config.SMTP_USER:
                 smtp.login(config.SMTP_USER, config.SMTP_PASSWORD)
             smtp.send_message(message)

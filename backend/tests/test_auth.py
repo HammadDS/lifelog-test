@@ -1,4 +1,5 @@
 import re
+import ssl
 from datetime import timedelta
 
 import jwt
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from app import config, main
+from app import config, mail, main
 from app.db import AuthSession, Lock, Session, User, now
 from app.security import access_token, limiter
 from conftest import PASSWORD, bearer, say, signup
@@ -238,6 +239,32 @@ def test_verify_email_once(client):
     assert client.get("/auth/me", headers=bearer(tokens)).json()["email_verified"] is True
     assert client.post("/auth/verify", json={"token": token}).status_code == 400
     assert client.post("/auth/verify/resend", headers=bearer(tokens)).status_code == 204  # already verified: no-op
+
+
+def test_smtp_checks_the_mail_servers_certificate(monkeypatch):
+    seen = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def starttls(self, context=None):
+            seen["context"] = context
+
+        def send_message(self, message):
+            seen["to"] = message["To"]
+
+    monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
+    mail.send("sam@example.com", "Hi", "Hello")
+    assert seen["to"] == "sam@example.com"
+    assert seen["context"].verify_mode == ssl.CERT_REQUIRED and seen["context"].check_hostname
 
 
 def test_forgotten_passcode_is_removed_with_the_account_password(api):
