@@ -2,7 +2,9 @@ import asyncio
 import io
 import json
 import sys
+import wave
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import anthropic
 import httpx2
@@ -744,6 +746,35 @@ def test_voice_note_becomes_text(api, monkeypatch):
     assert heard == [b"audio", b"noise"]  # the oversized one never reached Whisper
     del api.headers["Authorization"]
     assert api.post("/transcribe", content=b"audio").status_code == 401
+
+
+def wav(seconds: float) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\0\0" * int(seconds * 8000))
+    return out.getvalue()
+
+
+def test_long_voice_notes_are_refused_before_whisper_runs(monkeypatch):
+    heard = []
+
+    def whisper(audio, vad_filter):
+        heard.append(audio)
+        return iter([SimpleNamespace(text=" Hello there. ")]), SimpleNamespace(duration=99)
+
+    monkeypatch.setattr(voice, "_model", lambda: SimpleNamespace(transcribe=whisper))
+    monkeypatch.setattr(voice, "MAX_SECONDS", 2)
+    with pytest.raises(voice.Unusable):
+        voice.transcribe(wav(3))
+    assert heard == []  # decoding stopped at 2 seconds; Whisper never got it
+    assert voice.transcribe(wav(1)) == "Hello there."
+    assert heard[0].dtype == "float32" and len(heard[0]) == 16000  # one second at 16 kHz
+    for unusable in (b"not audio", jpeg(8, 8)):  # the photo has no audio stream at all
+        with pytest.raises(voice.Unusable):
+            voice.transcribe(unusable)
 
 
 # --- request size ---
