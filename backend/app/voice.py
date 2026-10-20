@@ -8,7 +8,7 @@ from faster_whisper import WhisperModel
 
 from app import config
 
-MAX_SECONDS = 150  # the browser stops recording at two minutes
+MAX_SECONDS = 75  # the browser stops recording at one minute
 
 
 class Unusable(Exception):

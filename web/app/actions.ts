@@ -308,12 +308,14 @@ export async function addPhoto(day: unknown, form: FormData): Promise<Result<{ p
 
 /** A recorded voice note to text, via the backend's self-hosted Whisper. The audio isn't kept. */
 export async function transcribe(form: FormData): Promise<Result<{ text: string }>> {
+  // No type check: some browsers label recordings with an empty type. The backend decodes it or refuses it.
   const audio = form.get("audio");
-  if (!(audio instanceof Blob) || !audio.type.startsWith("audio/") || audio.size > 5 * 1024 * 1024) {
-    return { ok: false, error: "Voice notes are up to two minutes." };
-  }
+  if (!(audio instanceof Blob) || audio.size === 0) return { ok: false, error: "The recording came through empty. Try again." };
+  if (audio.size > 5 * 1024 * 1024) return { ok: false, error: "Voice notes are up to one minute." };
   return attempt(async () => {
-    const res = await write("/transcribe", "POST", await audio.arrayBuffer(), { contentType: audio.type });
+    const res = await write("/transcribe", "POST", await audio.arrayBuffer(), {
+      contentType: audio.type || "application/octet-stream",
+    });
     if (res.ok) return { ok: true, text: ((await res.json()) as { text: string }).text };
     if (res.status === 429) return { ok: false, error: "That's a lot of voice notes. Wait a minute and try again." };
     return { ok: false, error: "Couldn't make out that voice note. Try again." };

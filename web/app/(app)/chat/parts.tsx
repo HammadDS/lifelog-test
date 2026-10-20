@@ -11,7 +11,7 @@ import { transcribe } from "../../actions";
 // Pieces shared by the new-chat screen and an open chat.
 
 export const MAX_MESSAGE = 4000;
-const MAX_RECORDING = 120; // seconds; the backend refuses much longer voice notes
+const MAX_RECORDING = 60; // seconds; the backend refuses much longer voice notes
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const spring = { type: "spring", stiffness: 380, damping: 30 } as const;
 
@@ -161,7 +161,7 @@ export const Composer = forwardRef<
       stream.getTracks().forEach((t) => t.stop());
       setVoice("writing");
       const form = new FormData();
-      form.append("audio", new Blob(chunks, { type: rec.mimeType }));
+      form.append("audio", new Blob(chunks, { type: rec.mimeType || chunks[0]?.type }));
       const result = await transcribe(form).catch(() => ({ ok: false as const, error: "Couldn't reach Lifelog. Try again." }));
       setVoice("idle");
       if (!result.ok) setVoiceError(result.error);

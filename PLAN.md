@@ -156,7 +156,7 @@ Buddy sees today's mood and prompt answers, so the chat can use them.
 
 - Real accounts: email + password, verification, password reset, JWT access + rotating refresh tokens, device list.
 - Many chats instead of one endless thread; Lifelog titles each one.
-- Voice notes: talk up to two minutes, the words land in the message box to check before sending. Self-hosted
+- Voice notes: talk up to one minute, the words land in the message box to check before sending. Self-hosted
   Whisper (faster-whisper, `small`, CPU) on the backend; the audio is never stored.
 - The trigger engine is live as a Notifications tab: follow-ups first, then checks on quiet interests, then a hello
   after a quiet spell. Three a week, a reason each, two ignored checks mark an interest as fading.
