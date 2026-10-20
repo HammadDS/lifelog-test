@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app import config, main, security
-from app.db import AuthSession, Lock, Session, User, now
+from app import auth, config, main, security
+from app.db import AuthSession, Lock, Session, now
 from app.security import access_token, limiter
 from conftest import PASSWORD, bearer, say, signup
 
@@ -63,17 +63,34 @@ def test_login_gives_the_same_answer_for_unknown_email_and_wrong_password(client
     assert ok.status_code == 200 and ok.json()["user"]["email"] == "real@example.com"
 
 
-def test_repeated_wrong_passwords_pause_the_account(client, monkeypatch):
+def from_ip(ip: str) -> TestClient:
+    return TestClient(main.app, client=(ip, 50000))
+
+
+def test_wrong_passwords_slow_down_the_guesser_not_the_owner(client):
     signup(client, email="target@example.com")
+    guesser = from_ip("203.0.113.7")
     for i in range(10):
-        limiter.clear()  # isolate the account lockout from the per-IP limit
-        assert client.post("/auth/login", json={"email": "target@example.com", "password": f"guess {i}"}).status_code == 401
-    limiter.clear()
-    paused = client.post("/auth/login", json={"email": "target@example.com", "password": PASSWORD})
-    assert paused.status_code == 429  # even the right password waits
-    with Session.begin() as s:
-        s.scalar(select(User).where(User.email == "target@example.com")).locked_until = now() - timedelta(seconds=1)
-    assert client.post("/auth/login", json={"email": "target@example.com", "password": PASSWORD}).status_code == 200
+        assert guesser.post("/auth/login", json={"email": "target@example.com", "password": f"guess {i}"}).status_code == 401
+    paused = guesser.post("/auth/login", json={"email": "target@example.com", "password": PASSWORD})
+    assert paused.status_code == 429 and "reset your password" in paused.json()["detail"]  # even the right one waits
+    # The account itself isn't locked: the owner, somewhere else, still gets in.
+    assert from_ip("198.51.100.1").post("/auth/login", json={"email": "target@example.com", "password": PASSWORD}).status_code == 200
+
+
+def test_guesses_from_many_ips_meet_a_cap_the_owners_devices_skip(client, monkeypatch):
+    monkeypatch.setattr(auth, "check_password", lambda password, stored: stored is not None and password == PASSWORD)
+    signup(client, email="popular@example.com")  # signed in from this client's IP
+    for i in range(50):
+        wrong = from_ip(f"203.0.113.{i}").post("/auth/login", json={"email": "popular@example.com", "password": "guess"})
+        assert wrong.status_code == 401
+    right = {"email": "popular@example.com", "password": PASSWORD}
+    assert from_ip("198.51.100.9").post("/auth/login", json=right).status_code == 429  # a new place waits
+    assert client.post("/auth/login", json=right).status_code == 200  # a device that signed in before doesn't
+    ghost = {"email": "nobody-here@example.com", "password": "guess"}
+    for i in range(50):
+        from_ip(f"192.0.2.{i}").post("/auth/login", json=ghost)
+    assert from_ip("198.51.100.9").post("/auth/login", json=ghost).status_code == 429  # same answer without an account
 
 
 # --- access tokens ---

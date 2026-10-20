@@ -113,7 +113,8 @@ class Limiter:
         self._lock = threading.Lock()
         self._swept = time.monotonic()
 
-    def check(self, key: str, limit: int, window_seconds: int) -> None:
+    def check(self, key: str, limit: int, window_seconds: int,
+              detail: str = "Too many requests. Try again shortly.") -> None:
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
@@ -127,7 +128,7 @@ class Limiter:
                 hits.popleft()
             if len(hits) >= limit:
                 retry = int(hits[0] - cutoff) + 1
-                raise HTTPException(429, "Too many requests. Try again shortly.", headers={"Retry-After": str(retry)})
+                raise HTTPException(429, detail, headers={"Retry-After": str(retry)})
             hits.append(time.monotonic())
 
     def clear(self) -> None:

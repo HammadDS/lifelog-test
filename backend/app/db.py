@@ -27,6 +27,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lowercased
     password_hash: Mapped[str] = mapped_column(String(200))  # argon2id
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Unused since sign-in is throttled per IP and email instead of locking the account (auth.login); drop them in a
+    # migration once no running backend reads them.
     failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
