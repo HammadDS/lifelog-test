@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
+from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
 from app import auth, config, llm, notify, recall, voice
 from app.auth import any_user, confirm_password, current_user
@@ -38,6 +39,7 @@ MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTOS_PER_DAY = 6
 PHOTO_SPACE = 1024**3  # per account, counted after re-encoding (about 3,000 photos)
 MAX_VOICE_BYTES = 5 * 1024 * 1024
+MAX_BODY_BYTES = 1024 * 1024  # any other request body (JSON); photos and voice notes have their own limits
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
 REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 
@@ -46,6 +48,9 @@ app = FastAPI(title="Lifelog API", docs_url=None if config.PRODUCTION else "/doc
               openapi_url=None if config.PRODUCTION else "/openapi.json")
 app.include_router(auth.router)
 app.include_router(notify.router)
+# Counts the bytes as they arrive and answers 413 once past the limit, so a chunked body (no content-length) can't
+# fill memory before anything checks it. Photos and voice notes raise it on their own routes, see _allow_body.
+app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_BODY_BYTES)
 
 
 @app.middleware("http")
@@ -708,12 +713,17 @@ def tags(user_id: int = Depends(current_user)):
 async def add_photo(day: date, request: Request, user_id: int = Depends(current_user)):
     """Raw image bytes in the body. Re-encoded as WebP, at most 2000px, without EXIF (so no GPS location)."""
     limiter.check(f"photo:{user_id}", 60, 3600)
-    if int(request.headers.get("content-length") or 0) > MAX_PHOTO_BYTES:
-        raise HTTPException(413, "Photos are up to 12 MB")
-    data = await request.body()
-    if len(data) > MAX_PHOTO_BYTES:
-        raise HTTPException(413, "Photos are up to 12 MB")
+    data = await request.body()  # at most MAX_PHOTO_BYTES, see below
     return await run_in_threadpool(_save_photo, user_id, day, data)
+
+
+def _allow_body(path: str, max_bytes: int) -> None:
+    """A bigger body limit for one route, as Starlette's Route(max_body_size=...) does; FastAPI doesn't pass it on."""
+    route = next(r for r in app.routes if getattr(r, "path", None) == path)
+    route.app = RequestBodyLimitMiddleware(route.app, max_body_size=max_bytes)
+
+
+_allow_body("/days/{day}/photos", MAX_PHOTO_BYTES)
 
 
 @app.get("/photos/{photo_id}")
@@ -741,15 +751,14 @@ def delete_photo(photo_id: int, user_id: int = Depends(current_user)):
 async def transcribe(request: Request, user_id: int = Depends(current_user)):
     """Raw audio bytes from the browser's recorder. Returns the words for the message box; the audio is not kept."""
     limiter.check(f"voice:{user_id}", 10, 60)
-    if int(request.headers.get("content-length") or 0) > MAX_VOICE_BYTES:
-        raise HTTPException(413, "Voice notes are up to 5 MB")
-    data = await request.body()
-    if len(data) > MAX_VOICE_BYTES:
-        raise HTTPException(413, "Voice notes are up to 5 MB")
+    data = await request.body()  # at most MAX_VOICE_BYTES, see below
     try:
         return {"text": await run_in_threadpool(voice.transcribe, data)}
     except voice.Unusable as e:
         raise HTTPException(422, "That voice note couldn't be read") from e
+
+
+_allow_body("/transcribe", MAX_VOICE_BYTES)
 
 
 # --- helpers ---

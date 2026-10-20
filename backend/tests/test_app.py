@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import sys
@@ -743,3 +744,41 @@ def test_voice_note_becomes_text(api, monkeypatch):
     assert heard == [b"audio", b"noise"]  # the oversized one never reached Whisper
     del api.headers["Authorization"]
     assert api.post("/transcribe", content=b"audio").status_code == 401
+
+
+# --- request size ---
+
+
+def chunked_post(path: str, chunks: int, headers: dict) -> tuple[int, int]:
+    """POSTs `chunks` 1 MB chunks with no content-length straight to the app; returns (status, chunks it read)."""
+    read, status = 0, None
+
+    async def receive():
+        nonlocal read
+        read += 1
+        return {"type": "http.request", "body": b"x" * 1024 * 1024, "more_body": read < chunks}
+
+    async def send(message):
+        nonlocal status
+        status = message.get("status", status)
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+             "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "", "client": ("127.0.0.1", 1),
+             "server": ("test", 80), "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()]}
+    asyncio.run(main.app(scope, receive, send))
+    return status, read
+
+
+def test_request_bodies_are_cut_off_at_the_limit_even_without_a_content_length(api, monkeypatch):
+    big_json = b'{"email": "' + b"x" * main.MAX_BODY_BYTES + b'", "password": "x"}'
+    assert api.post("/auth/login", content=big_json, headers={"content-type": "application/json"}).status_code == 413
+    # Chunked: reading stops one chunk past the limit instead of taking in all 20 MB first.
+    assert chunked_post("/auth/login", 20, {"content-type": "application/json"}) == (413, 2)
+    auth = {"authorization": api.headers["Authorization"]}
+    assert chunked_post(f"/days/{today().isoformat()}/photos", 30, auth) == (413, 13)
+    assert chunked_post("/transcribe", 30, auth) == (413, 6)
+    # Photos and voice notes keep their own, bigger limits.
+    padded = jpeg(50, 50) + b"\0" * 2 * main.MAX_BODY_BYTES  # bytes after the end of a JPEG are ignored
+    assert api.post(f"/days/{today().isoformat()}/photos", content=padded).status_code == 201
+    monkeypatch.setattr(voice, "transcribe", lambda audio: f"{len(audio)} bytes")
+    assert api.post("/transcribe", content=b"x" * 2 * main.MAX_BODY_BYTES).status_code == 200
