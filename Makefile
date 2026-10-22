@@ -1,4 +1,5 @@
 # Local dev.
+#   make setup    once on a new machine: checks tools, installs everything, database, models, demo data
 #   make up       Postgres + backend + web app (http://localhost:3000)
 #   make down     stop all of it
 #   make backend  backend in the foreground with auto-reload
@@ -21,8 +22,30 @@ CLAUDE_CMD ?= npx -y @anthropic-ai/claude-code
 # Dev-only signing key, stable across restarts. Production sets its own (config.py refuses to start without one).
 export JWT_SECRET ?= dev-only-lifelog-signing-key-not-for-production-0001
 RUN = .run
+SEED = cd backend && uv run python -m demo.seed && uv run python -m app.recall backfill
 
-.PHONY: up down db db-reset migrate demo recall eval-memory rebuild-memory e2e backend backend-bg web web-bg test profile logs psql
+.PHONY: setup tools up down db db-reset test-db migrate demo recall eval-memory rebuild-memory e2e backend backend-bg web web-bg \
+	test profile logs psql
+
+# Safe to run again: it never wipes data, and loads the demo people only into an empty database.
+setup: tools test-db
+	cd backend && uv sync
+	cd web && npm install
+	cd backend && uv run alembic upgrade head
+	@echo "Downloading the voice and recall models once (about 1 GB)..."
+	cd backend && uv run python -c "from app import recall, voice; voice._model(); recall.embed(['query: hello'])"
+	@if [ "$$(docker compose exec -T db psql -U buddy -tAc 'SELECT count(*) FROM users')" = "0" ]; then $(SEED); \
+		else echo "OK the database already has accounts: demo data left alone"; fi
+	@echo "DONE. Start it with: make up"
+
+tools:
+	@command -v docker >/dev/null || { echo "FAIL docker is not installed: https://docs.docker.com/engine/install/"; exit 1; }
+	@docker info >/dev/null 2>&1 || { echo "FAIL docker is not running, or this user can't use it"; exit 1; }
+	@command -v uv >/dev/null || { echo "FAIL uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh"; exit 1; }
+	@command -v node >/dev/null || { echo "FAIL Node.js is not installed (20.9 or newer)"; exit 1; }
+	@node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 20 || (a === 20 && b >= 9) ? 0 : 1)' \
+		|| { echo "FAIL Node.js 20.9 or newer is needed, found $$(node --version)"; exit 1; }
+	@echo "OK docker, uv and node $$(node --version)"
 
 up: backend-bg web-bg
 
@@ -41,7 +64,7 @@ migrate: db
 	cd backend && uv run alembic upgrade head
 
 demo: migrate
-	cd backend && uv run python -m demo.seed && uv run python -m app.recall backfill
+	$(SEED)
 
 recall: migrate
 	cd backend && uv run python -m app.recall backfill
@@ -76,8 +99,10 @@ web-bg:
 	@for i in $$(seq 60); do curl -sf localhost:$(WEB_PORT) >/dev/null && echo "OK web on http://localhost:$(WEB_PORT)" && exit 0; sleep 1; done; \
 		cat $(RUN)/web.log; exit 1
 
-test: db
+test-db: db
 	docker compose exec -T db sh -c "psql -U buddy -tAc \"SELECT 1 FROM pg_database WHERE datname='buddy_test'\" | grep -q 1 || createdb -U buddy buddy_test"
+
+test: test-db
 	cd backend && uv run pytest -q
 	cd web && npm run -s lint && npx tsc --noEmit
 

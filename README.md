@@ -6,10 +6,13 @@ tracks your mood, remembers what matters, and asks follow-up questions. The prod
 ## Run it locally
 
 ```
+make setup     # once: checks docker, uv and Node 20.9+, installs everything, database, models, demo data
 make up        # Postgres (docker) + migrations + backend on :8008 + web on http://localhost:3000
-make demo      # four demo people with 12 days each (chats, entries, moods, photos, notifications)
 make down      # stop everything
 ```
+
+In Claude Code, `/setup` runs the same setup, fixes what's missing, checks access to Claude and starts the app.
+`make demo` reloads the four demo people (12 days each: chats, entries, moods, photos, notifications).
 
 Demo sign-ins (password `lifelog-demo-2026`): `hammad@lifelog.dev`, `ayesha@lifelog.dev`, `zainab@lifelog.dev`,
 `faraz@lifelog.dev`. Their data lives in `backend/demo/*.json`; `uv run python -m demo.check <file>` checks the format.
