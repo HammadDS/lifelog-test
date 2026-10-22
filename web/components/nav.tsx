@@ -1,15 +1,15 @@
 "use client";
 
-import { Bell, BookOpenText, Brain, ChartLineUp, ChatCircleDots, GearSix, MagnifyingGlass } from "@phosphor-icons/react";
+import { Bell, BookOpenText, Brain, ChatCircleDots, GearSix, House, MagnifyingGlass } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./logo";
 
-// Phones get the five tabs without `wide`; Memory is reached from Insights and Settings, Search from the Journal page.
+// Phones get the five tabs without `wide`; Memory is reached from Home and Settings, Search from the Journal page.
 const ITEMS = [
+  { href: "/home", label: "Home", Icon: House },
   { href: "/chat", label: "Chat", Icon: ChatCircleDots },
   { href: "/journal", label: "Journal", Icon: BookOpenText },
-  { href: "/insights", label: "Insights", Icon: ChartLineUp },
   { href: "/notifications", label: "Notifications", Icon: Bell, short: "Alerts" },
   { href: "/memory", label: "Memory", Icon: Brain, wide: true },
   { href: "/search", label: "Search", Icon: MagnifyingGlass, wide: true },

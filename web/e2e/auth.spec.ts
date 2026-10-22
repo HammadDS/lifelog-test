@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Covers the account flows end to end, plus the screens they lead to. No model calls, so it is fast and stable.
 
 const BACKEND = process.env.E2E_BACKEND_URL ?? "http://127.0.0.1:8008";
-const DEMO = { email: "hammad@lifelog.dev", password: "lifelog-demo-2026" };
+const DEMO = { email: "ayesha@lifelog.dev", password: "lifelog-demo-2026" }; // hammad has a local password of his own
 
 async function linkFromOutbox(email: string, kind: "verify" | "reset") {
   const mails = (await (await fetch(`${BACKEND}/dev/outbox?email=${encodeURIComponent(email)}`)).json()) as { body: string }[];
@@ -20,7 +20,7 @@ async function signIn(page: Page, email: string, password: string) {
   await field(page, "email").fill(email);
   await field(page, "password").fill(password);
   await page.click("button[type=submit]");
-  await expect(page).toHaveURL(/\/journal/); // signed in before moving on
+  await expect(page).toHaveURL(/\/home/); // signed in before moving on
 }
 
 test("signed-out visitors are sent to sign in, then back where they were going", async ({ page }) => {
@@ -86,7 +86,7 @@ test("sign up, confirm email, sign out, reset the password with a one-time link"
   await field(page, "password").fill("my brand new password");
   await field(page, "confirm").fill("my brand new password");
   await page.click("button[type=submit]");
-  await expect(page).toHaveURL(/\/journal/);
+  await expect(page).toHaveURL(/\/home/);
 
   await page.goto(reset); // the same link a second time
   await field(page, "password").fill("another new password");

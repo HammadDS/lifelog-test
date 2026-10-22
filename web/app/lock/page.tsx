@@ -18,5 +18,5 @@ export default function Page({ searchParams }: PageProps<"/lock">) {
 
 async function WithNext({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { next } = await searchParams;
-  return <LockScreen next={typeof next === "string" ? next : "/journal"} />;
+  return <LockScreen next={typeof next === "string" ? next : "/home"} />;
 }

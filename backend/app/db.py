@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (JSON, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint,
-                        create_engine)
+                        create_engine, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 from app.config import DATABASE_URL
@@ -38,7 +38,7 @@ class User(Base):
     messages_today: Mapped[int] = mapped_column(default=0)
     name: Mapped[str | None] = mapped_column(String(60))  # what Lifelog calls them
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
-    checkins_enabled: Mapped[bool] = mapped_column(default=True)  # proactive questions, max 3 a week
+    checkins_enabled: Mapped[bool] = mapped_column(default=True)  # proactive questions, one a day (see notify.py)
 
 
 class AuthSession(Base):
@@ -96,17 +96,37 @@ class Interest(Base):
     last_confirmed: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_mentioned: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | fading | dropped
-    facts: Mapped[list["Fact"]] = relationship(order_by="Fact.id")
+    kind: Mapped[str] = mapped_column(String(10), default="interest", server_default="interest")  # interest | person
+    # What is true now; `history` holds the values each one replaced.
+    facts: Mapped[list["Fact"]] = relationship(
+        primaryjoin="and_(Fact.interest_id == Interest.id, Fact.valid_to.is_(None))", order_by="Fact.id", viewonly=True)
+    history: Mapped[list["Fact"]] = relationship(
+        primaryjoin="and_(Fact.interest_id == Interest.id, Fact.valid_to.is_not(None))", order_by="Fact.valid_to",
+        viewonly=True)
 
 
 class Fact(Base):
+    """One detail about an interest or a person. A new value for the same key and category ends the old row instead
+    of overwriting it, so history stays (see docs/memory-standard.md). A belief never ends a fact."""
     __tablename__ = "facts"
-    __table_args__ = (UniqueConstraint("interest_id", "key"),)
+    __table_args__ = (Index("uq_facts_current_key", "interest_id", "key", "category", unique=True,
+                            postgresql_where=text("valid_to IS NULL")),)
     id: Mapped[int] = mapped_column(primary_key=True)
     interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id"), index=True)
     key: Mapped[str] = mapped_column(String(100))  # free text on purpose, no taxonomy
     value: Mapped[str] = mapped_column(Text)
     learned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    category: Mapped[str] = mapped_column(String(12), default="fact", server_default="fact")  # fact|goal|belief|preference
+    quote: Mapped[str | None] = mapped_column(Text)  # the user's own words it came from; None if they typed it in
+    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set when a newer value replaced it
+
+
+class Mention(Base):
+    """A day the user brought an interest or person up in a chat. How established something is gets counted from
+    these, not judged by the model, which only ever sees the end of one chat."""
+    __tablename__ = "mentions"
+    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
 
 
 class Conversation(Base):
@@ -163,13 +183,14 @@ class Entry(Base):
 
 
 class Reflection(Base):
-    """Lifelog's look back at one week (Monday to Sunday)."""
+    """Lifelog's look back at a stretch of days: a week (Monday to Sunday) unless they picked other dates."""
 
     __tablename__ = "reflections"
-    __table_args__ = (UniqueConstraint("user_id", "week"),)
+    __table_args__ = (UniqueConstraint("user_id", "first_day", "last_day"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    week: Mapped[date] = mapped_column(Date)  # the Monday
+    first_day: Mapped[date] = mapped_column(Date)
+    last_day: Mapped[date] = mapped_column(Date)
     content: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -209,7 +230,7 @@ class Notification(Base):
     __table_args__ = (Index("ix_notifications_user_status", "user_id", "status"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(20))  # follow_up | decay_check | quiet
+    kind: Mapped[str] = mapped_column(String(20))  # follow_up | decay_check | quiet | check_in | weekly
     question: Mapped[str] = mapped_column(String(300))
     reason: Mapped[str] = mapped_column(String(300))  # one sentence; no reason, no question
     interest_id: Mapped[int | None] = mapped_column(ForeignKey("interests.id", ondelete="SET NULL"))

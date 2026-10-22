@@ -13,7 +13,7 @@ export type FormState = { error?: string; done?: string; values?: Record<string,
 const OFFLINE = "Lifelog can't be reached right now. Try again in a moment.";
 const str = (form: FormData, key: string) => String(form.get(key) ?? "");
 // Only same-site paths, so a crafted ?next= can't bounce people to another site after signing in.
-const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/?=&.%]*$/.test(v) ? v : "/journal");
+const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/?=&.%]*$/.test(v) ? v : "/home");
 
 async function detail(res: Response, fallback: string): Promise<string> {
   try {
@@ -78,7 +78,7 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
   if (!res) return { error: OFFLINE };
   if (!res.ok) return { error: await detail(res, "That didn't work. Ask for a new link.") };
   await startSession((await res.json()) as Tokens);
-  redirect("/journal");
+  redirect("/home");
 }
 
 export async function verifyEmail(_: FormState, form: FormData): Promise<FormState> {

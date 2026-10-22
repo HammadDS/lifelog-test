@@ -2,7 +2,9 @@ import itertools
 import os
 import re
 import zlib
+from datetime import timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://buddy:buddy@localhost:5434/buddy_test")
 os.environ.setdefault("JWT_SECRET", "test-only-secret-that-is-long-enough-1234567890")
@@ -13,8 +15,8 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app import llm, main, recall
-from app.db import engine
+from app import llm, main, notify, recall
+from app.db import engine, now
 from app.security import limiter, read_access_token
 
 # The suite wipes its database, so refuse to run against anything but a *_test one.
@@ -57,6 +59,31 @@ def stranger(c) -> dict:
     return bearer(signup(c))
 
 
+def statement(quote: str, **fields) -> dict:
+    """One labelled statement as the extractor returns it: a serious fact about the user unless fields say otherwise."""
+    return {"quote": quote, "about": "user", "category": "fact", "serious": "yes", "topic": "", "key": "", "value": "",
+            **fields}
+
+
+def shorthand(interests: list[dict], recent: list[dict]) -> list[dict]:
+    """[{"name", "facts"}] as statements quoting the user's latest message, so older tests read the same."""
+    quote = next(m["text"] for m in reversed(recent) if m["role"] == "user")
+    out = []
+    for i in interests:
+        out.append(statement(quote, category="interest", topic=i["name"]))
+        out += [statement(quote, topic=i["name"], **f) for f in i["facts"]]
+    return out
+
+
+@pytest.fixture(autouse=True)
+def wednesday_noon(monkeypatch):
+    """Notifications read the weekday and hour where the user is: an ordinary afternoon unless a test says otherwise."""
+    def clock(user):
+        local = now().astimezone(ZoneInfo(user.timezone))
+        return (local + timedelta(days=2 - local.weekday())).replace(hour=12)
+    monkeypatch.setattr(notify, "_clock", clock)
+
+
 @pytest.fixture
 def fake_llm(monkeypatch):
     calls = {"profiles": [], "sent": [], "recalled": [], "extract": [], "entries": [], "reflections": [], "fail": False}
@@ -69,17 +96,18 @@ def fake_llm(monkeypatch):
         calls["recalled"].append(recalled)
         return "Nice. How did it go?"
 
-    def extract(known, dropped, recent, title=False):
-        # Tests queue a list of interests or a full result; missing fields default to empty.
+    def extract(topics, people, dropped, recent, title=False):
+        # Tests queue a full result (labelled "statements" and the rest), or the shorthand [{"name", "facts"}].
+        # Missing fields default to empty.
         item = calls["extract"].pop(0) if calls["extract"] else []
-        result = item if isinstance(item, dict) else {"interests": item}
-        return {"interests": [], "open_thread": "", "open_thread_reason": "", "title": "", **result}
+        result = item if isinstance(item, dict) else {"statements": shorthand(item, recent)}
+        return {"statements": [], "open_thread": "", "open_thread_reason": "", "title": "", **result}
 
     def write_entry(day, notes, messages):
         calls["entries"].append((day, notes, messages))
         return f"Wrote about {len(messages)} things."
 
-    def reflect(week, days):
+    def reflect(period, days):
         calls["reflections"].append(days)
         return {"summary": "A good week.", "themes": ["table tennis"], "mood": "Up and down.", "wins": ["won"],
                 "carry_forward": ["rest"]}

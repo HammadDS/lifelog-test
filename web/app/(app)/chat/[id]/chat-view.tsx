@@ -44,7 +44,7 @@ export default function ChatView({ chat, timezone, now }: { chat: Chat; timezone
   return (
     <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
       <Header chat={chat} />
-      <div ref={list} className="flex flex-1 flex-col overflow-y-auto px-4 py-4 md:px-8" aria-live="polite">
+      <div ref={list} className="flex flex-1 flex-col overflow-y-auto px-5 py-4 md:px-8" aria-live="polite">
         {chat.started_by === "bot" && (
           <p className="mx-auto mb-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent-soft-ink">
             <ChatCircleText size={14} weight="fill" aria-hidden /> Lifelog started this chat to follow up
@@ -52,7 +52,7 @@ export default function ChatView({ chat, timezone, now }: { chat: Chat; timezone
         )}
         <Messages messages={messages} timezone={timezone} now={now} animateFrom={alreadyThere} typing={sending} />
       </div>
-      <div className="px-4 pb-4 md:px-8 md:pb-6">
+      <div className="px-5 pb-4 md:px-8 md:pb-6">
         {error && (
           <p role="alert" className="mb-2 px-2 text-sm text-red-700 dark:text-red-400">
             {error}
@@ -84,7 +84,7 @@ function Header({ chat }: { chat: Chat }) {
     });
 
   return (
-    <header className="relative flex items-center gap-2 border-b border-line px-4 py-3 md:px-8">
+    <header className="relative flex items-center gap-2 border-b border-line px-5 py-3 md:px-8">
       <Link href="/chat" aria-label="All chats" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-sunken lg:hidden">
         <ArrowLeft size={18} />
       </Link>

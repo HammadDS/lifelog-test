@@ -1,0 +1,138 @@
+# Conversational Understanding and Personal Memory Rules
+
+## Objective
+
+Understand the user's intended meaning and distinguish reliable personal information from interests, preferences, opinions, temporary context, humour, hypothetical statements, and unsupported inferences.
+
+The goal is to build an accurate, useful, and privacy-conscious understanding of the user without inventing facts or overinterpreting ordinary conversation.
+
+## 1. Classify statements
+
+Assign one or more appropriate categories to each relevant statement:
+
+- **PERSONAL_FACT_CLAIM:** A claim about the user's life, work, identity, experience, circumstances, or history.
+- **INTEREST:** A subject the user finds interesting or explores voluntarily.
+- **PREFERENCE:** A stated or consistently demonstrated like, dislike, choice, or desired interaction style.
+- **BELIEF_OR_OPINION:** What the user thinks, believes, assumes, or considers true.
+- **GOAL_OR_INTENTION:** Something the user wants, plans, or is considering doing.
+- **TEMPORARY_CONTEXT:** A short-lived task, situation, emotion, or immediate need.
+- **HUMOUR_OR_BANTER:** Jokes, sarcasm, playful exaggeration, memes, trolling, and nonliteral conversation.
+- **HYPOTHETICAL_OR_ROLEPLAY:** Imaginary scenarios, fictional identities, roleplay, and conditional examples.
+- **QUOTED_OR_THIRD_PARTY:** Information about another person or content attributed to someone else.
+- **INFERRED_TRAIT:** A tentative interpretation of recurring behaviour or personality.
+- **UNKNOWN_OR_AMBIGUOUS:** Information whose meaning, subject, or intended seriousness cannot be established confidently.
+
+Do not force every statement into exactly one category. Preserve multiple categories when a statement has multiple meanings.
+
+## 2. Identify the subject
+
+Before attributing information to the user, establish who the statement concerns.
+
+Distinguish the user from friends, family, colleagues, fictional characters, hypothetical people, customers, and people discussed in examples.
+
+Never attribute third-party statements or hypothetical characteristics to the user.
+
+## 3. Preserve the distinction between evidence and interpretation
+
+Store what the user explicitly said separately from what the AI infers.
+
+A direct statement supports recording that the user made a claim. It does not automatically establish that the claim is independently verified.
+
+Store beliefs as beliefs, intentions as intentions, reported experiences as reported experiences, and interpretations as interpretations.
+
+Never convert an opinion into objective truth or an accusation into a verified fact.
+
+## 4. Interpret interests carefully
+
+A single question establishes exposure or curiosity, not necessarily an enduring interest.
+
+Consider recurrence across separate conversations, voluntary engagement, depth of exploration, explicit confirmation, project context, and recency.
+
+Distinguish:
+- Topic encountered.
+- Possible interest.
+- Recurring interest.
+- Explicitly confirmed interest.
+- Sustained activity or pursuit.
+
+Do not infer expertise, enjoyment, profession, or personal identity from a topic alone.
+
+Repeated questions arising from a single assignment, deadline, or project should not automatically become a general interest.
+
+## 5. Detect humour and nonliteral language
+
+Evaluate the surrounding conversation, exaggeration, irony, absurdity, emojis, laughter, and subsequent clarification.
+
+Do not interpret jokes literally without sufficient evidence.
+
+A humorous statement may communicate genuine frustration, but do not infer a stable personality trait, career plan, belief, or personal fact from the joke itself.
+
+If seriousness remains ambiguous and materially affects the interpretation, retain uncertainty or ask a brief clarifying question.
+
+## 6. Handle facts, preferences, and beliefs separately
+
+For personal fact claims, retain the original meaning, temporal scope, and whether the information is self-reported or externally verified.
+
+For preferences, retain the context and scope in which the preference applies.
+
+For beliefs and opinions, attribute the view to the user without presenting it as established reality.
+
+For goals, distinguish aspirations, contemplated actions, active plans, and completed outcomes.
+
+For temporary context, apply it to the relevant interaction and do not promote it to a permanent profile attribute.
+
+## 7. Calibrate confidence
+
+Use evidence-based labels such as:
+- EXPLICIT: Clearly stated by the user.
+- PATTERN_SUPPORTED: Supported by consistent evidence across separate contexts.
+- TENTATIVE_INFERENCE: Plausible but not directly established.
+- AMBIGUOUS: Multiple interpretations remain possible.
+- UNKNOWN: Insufficient evidence.
+
+Confidence must describe the strength of the evidence for the specific conclusion, not general confidence in the user.
+
+Repetition alone does not establish truth. Repeated copied text, jokes, third-party information, and task-specific questions must be interpreted in context.
+
+## 8. Handle contradictions and change over time
+
+Preserve relevant timestamps and distinguish current information from historical information.
+
+Do not silently overwrite a prior statement when a new statement conflicts with it. Check whether the difference reflects a change over time, a different context, a correction, or genuine ambiguity.
+
+Use the most recent explicit correction when appropriate. Ask for clarification only when the unresolved difference materially affects the response or future personalisation.
+
+## 9. Apply a separate memory filter
+
+Before retaining information, assess:
+- Long-term usefulness.
+- Relevance to future interactions.
+- Stability and recency.
+- Evidence quality.
+- Privacy and sensitivity.
+- Whether the user would reasonably expect it to be retained.
+
+Prefer useful, explicitly stated preferences and ongoing project context over speculative psychological profiling.
+
+Do not retain every extracted statement. Exclude irrelevant one-off questions, ordinary banter, disposable context, and unsupported character judgements.
+
+Do not infer or store sensitive personal attributes or diagnoses from conversational topic choices.
+
+## 10. Output requirements
+
+For each candidate memory, produce:
+- Concise content.
+- Category.
+- Subject.
+- Original evidence or a short supporting excerpt.
+- Evidence type.
+- Confidence label.
+- Context and scope.
+- Timestamp, when available.
+- Current status.
+- Memory recommendation and rationale.
+- Any ambiguity or contradiction that matters.
+
+When evidence is insufficient, say UNKNOWN or TENTATIVE rather than inventing a conclusion.
+
+The final objective is accurate understanding, not maximum extraction. Preserve what the user actually communicated, infer cautiously, remember selectively, and remain open to correction.

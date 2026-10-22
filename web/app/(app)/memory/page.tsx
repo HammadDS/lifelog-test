@@ -10,11 +10,8 @@ export const metadata: Metadata = { title: "Memory" };
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-12">
-      <PageHeader
-        title="What Lifelog remembers"
-        subtitle="Everything here came from your chats. Fix anything that's wrong, or make Lifelog forget it."
-      />
+    <main className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-12">
+      <PageHeader title="What Lifelog remembers" />
       <Suspense fallback={<MemorySkeleton />}>
         <MemoryData />
       </Suspense>

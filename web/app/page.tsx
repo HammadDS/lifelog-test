@@ -21,7 +21,7 @@ function StartButton({ className = "" }: { className?: string }) {
 
 export default function Landing() {
   return (
-    <div className="mx-auto max-w-7xl px-4 md:px-8">
+    <div className="mx-auto max-w-7xl px-5 md:px-8">
       <header className="flex h-18 items-center justify-between">
         <Logo />
         <Link
