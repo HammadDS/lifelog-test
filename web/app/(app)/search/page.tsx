@@ -16,7 +16,7 @@ const SOURCE = { entry: "Entry", prompt: "Prompt", chat: "Chat" } as const;
 
 export default function Page({ searchParams }: PageProps<"/search">) {
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto max-w-4xl px-5 py-8 md:px-8 md:py-12">
       <PageHeader title="Search" subtitle="Every entry, prompt answer and chat. Narrow it down by tag or mood." />
       <Suspense fallback={<MemorySkeleton />}>
         <SearchView searchParams={searchParams} />

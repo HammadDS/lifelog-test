@@ -61,14 +61,17 @@ export async function deleteChat(id: unknown): Promise<Result> {
 // --- notifications ---
 
 /** Opens (or reopens) the chat Lifelog starts with the question, and goes there. */
+const WEEK = "/home#reflection-heading";
+
 export async function answerNotice(id: unknown): Promise<Result> {
   if (!isId(id)) return { ok: false, error: "Couldn't find that question." };
-  const result = await attempt<{ chat: number }>(async () => {
+  const result = await attempt<{ chat: number | null }>(async () => {
     const res = await write(`/notifications/${id}/answer`, "POST");
     if (!res.ok) return { ok: false, error: "That question is no longer open." };
-    return { ok: true, chat: ((await res.json()) as { conversation_id: number }).conversation_id };
+    return { ok: true, chat: ((await res.json()) as { conversation_id: number | null }).conversation_id };
   });
-  if (result.ok) redirect(`/chat/${result.chat}`);
+  // Saturday's look back has no chat: it is the weekly section on Home.
+  if (result.ok) redirect(result.chat ? `/chat/${result.chat}` : WEEK);
   return result;
 }
 
@@ -204,15 +207,15 @@ export async function writeEntry(day: unknown, force = false): Promise<Result<{ 
   });
 }
 
-export async function writeReflection(week: unknown): Promise<Result<{ reflection: Reflection }>> {
-  if (!isDay(week)) return { ok: false, error: "That isn't a week." };
+export async function writeReflection(first: unknown, last: unknown): Promise<Result<{ reflection: Reflection }>> {
+  if (!isDay(first) || !isDay(last) || last < first) return { ok: false, error: "Pick a first and a last day." };
   return attempt(async () => {
-    const res = await write(`/reflections/${week}`, "POST");
+    const res = await write("/reflections", "POST", { first_day: first, last_day: last });
     if (res.ok) {
       refresh();
       return { ok: true, reflection: (await res.json()) as Reflection };
     }
-    if (res.status === 422) return { ok: false, error: "Nothing in your journal this week yet. Come back after a chat or two." };
+    if (res.status === 422) return { ok: false, error: "Nothing in your journal on those days yet, or the range is over 31 days." };
     return { ok: false, error: "Lifelog couldn't write it right now. Try again in a moment." };
   });
 }
@@ -221,7 +224,7 @@ export async function writeReflection(week: unknown): Promise<Result<{ reflectio
 
 const isPin = (v: unknown): v is string => typeof v === "string" && /^\d{4,8}$/.test(v);
 // Only same-site paths, so the lock screen can't be used to bounce people elsewhere.
-const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/]*$/.test(v) ? v : "/journal");
+const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/]*$/.test(v) ? v : "/home");
 
 /** Too many wrong passcodes: the backend says whether to wait or to use the account password now. */
 async function tooManyTries(res: Response): Promise<string> {

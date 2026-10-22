@@ -12,6 +12,8 @@
 #   make migrate  apply database migrations (Alembic)
 #   make demo     load the four demo people (12 days each) and print their sign-ins
 #   make recall   embed chat messages that recall can't find yet (after loading old chats)
+#   make eval-memory     the memory standard's test set on the real model
+#   make rebuild-memory EMAIL=...  re-read one person's chats under the memory standard (replaces their memory)
 
 PORT       ?= 8008
 WEB_PORT   ?= 3000
@@ -20,7 +22,7 @@ CLAUDE_CMD ?= npx -y @anthropic-ai/claude-code
 export JWT_SECRET ?= dev-only-lifelog-signing-key-not-for-production-0001
 RUN = .run
 
-.PHONY: up down db db-reset migrate demo recall e2e backend backend-bg web web-bg test profile logs psql
+.PHONY: up down db db-reset migrate demo recall eval-memory rebuild-memory e2e backend backend-bg web web-bg test profile logs psql
 
 up: backend-bg web-bg
 
@@ -43,6 +45,13 @@ demo: migrate
 
 recall: migrate
 	cd backend && uv run python -m app.recall backfill
+
+# Memory standard (docs/memory-standard.md): the test set on the real model, and re-reading one person's chats.
+eval-memory:
+	cd backend && CLAUDE_CMD="$(CLAUDE_CMD)" uv run python -m evals.memory
+
+rebuild-memory: migrate
+	cd backend && CLAUDE_CMD="$(CLAUDE_CMD)" uv run python -m demo.rebuild_memory $(EMAIL)
 
 # The backend only listens on localhost: the browser reaches it through the web app, never directly.
 backend: migrate

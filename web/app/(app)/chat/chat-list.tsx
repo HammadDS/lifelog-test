@@ -27,7 +27,7 @@ export default function ChatList({ chats, timezone, now }: { chats: ChatSummary[
       aria-label="Your chats"
       className={`${path === "/chat" ? "flex" : "hidden lg:flex"} h-full min-h-0 flex-col border-line lg:border-r`}
     >
-      <div className="flex items-center justify-between px-4 pb-3 pt-6 lg:pt-8">
+      <div className="flex items-center justify-between px-5 pb-3 pt-6 lg:pt-8">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Chats</h1>
         <Link
           href="/chat/new"
@@ -36,7 +36,7 @@ export default function ChatList({ chats, timezone, now }: { chats: ChatSummary[
           <NotePencil size={16} weight="bold" aria-hidden /> New chat
         </Link>
       </div>
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
         {chats.length === 0 && (
           <p className="px-3 py-6 text-sm text-ink-faint">Your chats will show up here. Start one to tell Lifelog about your day.</p>
         )}

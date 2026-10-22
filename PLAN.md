@@ -96,7 +96,8 @@ Build this before the LLM. Four trigger types:
 
 **Nothing happened** - he's been quiet for days. Low-priority, open-ended. "How's the week going?"
 
-Budget: three proactive messages a week. Hard cap. Spend them in that order - follow-ups first, "nothing happened" last.
+Budget: one proactive message a day, plus a look back at the week on Saturdays. Hard cap. Spend it in that order -
+follow-ups first, then quiet interests, "nothing happened", and an evening check-in last.
 
 If a trigger can't name its reason in one sentence, it doesn't fire.
 
@@ -159,7 +160,8 @@ Buddy sees today's mood and prompt answers, so the chat can use them.
 - Voice notes: talk up to one minute, the words land in the message box to check before sending. Self-hosted
   Whisper (faster-whisper, `small`, CPU) on the backend; the audio is never stored.
 - The trigger engine is live as a Notifications tab: follow-ups first, then checks on quiet interests, then a hello
-  after a quiet spell. Three a week, a reason each, two ignored checks mark an interest as fading.
+  after a quiet spell, an evening check-in when nothing is written yet. One a day plus a Saturday look back at the
+  week, a reason each, two ignored checks mark an interest as fading.
 - Next: push notifications (web push or the app), with the trigger engine moved to a scheduled worker.
 
 ## How you know it's working
@@ -172,4 +174,4 @@ Track those three from day one. Everything else is vanity.
 
 ## The one that bites
 
-Every proactive message spends trust you can't get back. Three a week, each one able to justify itself in a sentence. The moment it sends a message that could have been a push notification from any app, he mutes it - and a muted standalone app is a deleted one.
+Every proactive message spends trust you can't get back. One a day, each one able to justify itself in a sentence. The moment it sends a message that could have been a push notification from any app, he mutes it - and a muted standalone app is a deleted one.

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChatCircleText, HandWaving, Plant } from "@phosphor-icons/react";
+import { ArrowRight, CalendarCheck, ChatCircleText, HandWaving, MoonStars, Plant } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -12,6 +12,8 @@ const KIND = {
   follow_up: { icon: ChatCircleText, label: "Following up" },
   decay_check: { icon: Plant, label: "Checking in" },
   quiet: { icon: HandWaving, label: "Saying hello" },
+  check_in: { icon: MoonStars, label: "Evening check-in" },
+  weekly: { icon: CalendarCheck, label: "Your week" },
 } as const;
 
 export default function Notices({ notices, timezone, now }: { notices: Notice[]; timezone: string; now: string }) {
@@ -29,8 +31,8 @@ export default function Notices({ notices, timezone, now }: { notices: Notice[];
         <HandWaving size={32} className="text-accent" aria-hidden />
         <p className="mt-4 font-display text-2xl font-semibold tracking-tight">Nothing to answer</p>
         <p className="mt-2 leading-relaxed text-ink-soft">
-          When something you mentioned has a next chapter, like a match on Saturday, Lifelog will ask how it went. Never more
-          than three questions a week.
+          Lifelog asks one thing a day: how something you mentioned went, like a match on Saturday, or how the day was. On
+          Saturdays it also brings a look back at your week.
         </p>
       </div>
     );
@@ -115,7 +117,7 @@ function Card({ notice, timezone, now }: { notice: Notice; timezone: string; now
                 onClick={() => run(() => answerNotice(notice.id))}
                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition active:scale-[0.98]"
               >
-                Answer <ArrowRight size={14} weight="bold" aria-hidden />
+                {notice.kind === "weekly" ? "See my week" : "Answer"} <ArrowRight size={14} weight="bold" aria-hidden />
               </button>
               {notice.kind === "decay_check" && (
                 <>
@@ -140,6 +142,10 @@ function Card({ notice, timezone, now }: { notice: Notice; timezone: string; now
                 Not now
               </button>
             </div>
+          ) : notice.status === "answered" && notice.kind === "weekly" ? (
+            <Link href="/home#reflection-heading" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">
+              See your week <ArrowRight size={14} weight="bold" aria-hidden />
+            </Link>
           ) : notice.status === "answered" && notice.conversation_id ? (
             <Link href={`/chat/${notice.conversation_id}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">
               Open the chat <ArrowRight size={14} weight="bold" aria-hidden />

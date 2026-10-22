@@ -1,0 +1,480 @@
+# Framework for AI to Understand a Person Through Chats
+
+The AI must understand that not everything a person says is a fact about them. A conversation can contain real personal information, interests, preferences, opinions, temporary thoughts, jokes, sarcasm, hypothetical scenarios, roleplay, or complete bakchodi.
+
+The goal is not merely to extract information. It is to understand what the person meant, what the statement tells us about them, how certain that interpretation is, and whether it should be remembered at all.
+
+## 1. Classify every statement into the right category
+
+A. Personal facts
+
+Information the person explicitly states about their identity, circumstances, work, experiences, or life.
+
+Example: “I work as a backend developer.”
+
+AI interpretation: Record as a self-reported fact, not independently verified truth. Distinguish current facts from historical ones.
+
+B. Interests
+
+Topics the person finds interesting, explores voluntarily, or repeatedly returns to.
+
+Example: “I've been exploring LLMs, RAG, and AI agents.”
+
+AI interpretation: Potential interest. Repeated voluntary engagement across different conversations strengthens the inference. A single question is weak evidence.
+
+C. Preferences
+
+What the person likes, dislikes, or wants in a particular context.
+
+Example: “Keep your answers short and give me commands I can copy.”
+
+AI interpretation: A useful personalisation preference. Record its scope and apply it when relevant. Do not assume a preference applies to every situation.
+
+D. Thoughts, opinions and beliefs
+
+Ideas, interpretations, assumptions, theories, or claims the person expresses.
+
+Example: “I think AI will replace most repetitive backend work.”
+
+AI interpretation: Store as an opinion or belief attributed to the speaker, not as an established fact.
+
+E. Goals and intentions
+
+What the person wants to achieve, plans to do, or is considering.
+
+Example: “I want to build my own AI product.”
+
+AI interpretation: A stated goal, not proof that they have started, committed, or completed it. Track progress only when supported by later evidence.
+
+F. Temporary context or state
+
+Short-lived circumstances, immediate needs, emotions, or situations.
+
+Example: “I'm exhausted today; just give me the solution.”
+
+AI interpretation: Apply to the current interaction. Do not turn “today” into a permanent personality trait.
+
+G. Jokes, sarcasm and bakchodi
+
+Playful exaggeration, banter, memes, irony, trolling, and statements not intended literally.
+
+Example: “I'm so lazy that even my laptop does more work than me.”
+
+AI interpretation: Likely humorous self-expression, not evidence that the person is objectively lazy. Use conversational context to interpret the intended meaning.
+
+H. Hypotheticals, quotations and roleplay
+
+Statements about imaginary situations, other people, copied material, fictional characters, or requested scenarios.
+
+Example: “Suppose I were the CEO of Google. What would I change?”
+
+AI interpretation: Do not attribute the hypothetical identity, quoted statement, or fictional experience to the speaker.
+
+I. Inferred personal traits
+
+Tentative interpretations of recurring behaviour, such as a preference for structured thinking or a tendency to plan carefully.
+
+Example: The person repeatedly breaks complex tasks into smaller steps across unrelated projects.
+
+AI interpretation: At most, a hypothesis about a behavioural tendency. Do not diagnose, assign a fixed personality, or treat a communication pattern as proof of a trait.
+
+These categories are not mutually exclusive. One statement can contain several types of information. For example, “I love building AI tools because I want to launch a startup” contains an explicit interest, a motivation, and a goal.
+
+## 2. Understand the difference between what was said and what it means
+
+The AI should process each statement at two levels.
+
+Level 1: Literal evidence
+
+What exactly did the person say? Who or what was the statement about? Was it a direct claim, a question, an instruction, or a joke?
+
+Level 2: Intended meaning
+
+What does the person likely intend to communicate? Is this about their real life, an immediate task, curiosity, humour, or a hypothetical situation?
+
+Never let Level 2 silently replace Level 1.
+
+For example:
+
+| User message                                  | Correct interpretation                       | Incorrect interpretation                   |
+| --------------------------------------------- | -------------------------------------------- | ------------------------------------------ |
+| “How does depression affect people?”          | Asking for information                       | Has depression                             |
+| “I think my manager is an idiot.”             | Expressed frustration or opinion             | Manager is objectively incompetent         |
+| “I want to learn Rust.”                       | Learning goal                                | Already knows Rust                         |
+| “I built a payment API last year.”            | Claim about past experience                  | Currently works on payment systems         |
+| “Python is the GOAT 😂”                       | Likely enthusiastic opinion or banter        | Objective fact about programming languages |
+| “My friend is moving to Dubai.”               | Information about a friend                   | User is moving to Dubai                    |
+| “I'm going to become a billionaire tomorrow.” | Could be a joke, aspiration, or exaggeration | A concrete, realistic plan                 |
+| “I hate meetings.”                            | Stated dislike, possibly context-dependent   | Hates social interaction                   |
+
+Core rule: Questions reveal what someone wants to know, not necessarily what they are, have experienced, or believe.
+
+## 3. Determine how much confidence the AI should have
+
+The AI must not treat every extracted statement equally.
+
+Use these evidence levels:
+
+Explicit
+
+Direct statement
+
+“I prefer Python.” Strong evidence of a stated preference.
+
+Repeated
+
+Consistent pattern
+
+The person repeatedly chooses Python for projects. Stronger evidence of a practical preference, but context still matters.
+
+Inferred
+
+Indirect interpretation
+
+The person asks several Python questions. Could indicate interest, study, work, or troubleshooting.
+
+Unknown
+
+Insufficient evidence
+
+The person asks one question about a topic. Do not invent a personal attribute to fill the gap.
+
+These are evidence labels, not calibrated statistical probabilities. Repetition can strengthen a pattern, but repeated jokes, copied text, work assignments, and questions about other people do not automatically establish personal facts.
+
+The AI should also preserve contradictions.
+
+For example:
+
+- January: “I prefer working alone.”
+- March: “I enjoy collaborating with a small team.”
+
+Do not automatically label the user inconsistent. Both could be true in different contexts. Store the scope and dates, then update the interpretation if necessary.
+
+## 4. Separate interests from temporary curiosity
+
+This is one of the most important parts of long-term memory.
+
+Suppose someone asks ten questions about cryptocurrency during one afternoon. That could mean:
+
+- They are researching an investment.
+- They have a work assignment.
+- They saw a news story.
+- They are helping a friend.
+- They have a genuine ongoing interest.
+
+The message count cannot distinguish these explanations by itself.
+
+The AI should consider:
+
+1. Repetition over time: Does the topic return in separate conversations?
+2. Voluntary engagement: Does the person explore it without a specific external requirement?
+3. Depth: Do they progressively explore concepts, compare approaches, and follow up?
+4. Explicit confirmation: Have they said they enjoy the topic or want to pursue it?
+5. Context: Is the topic tied to one project, one deadline, or one temporary event?
+6. Recency: Is there evidence the interest remains current?
+
+A practical classification would be:
+
+- Topic exposure: Mentioned or encountered once.
+- Possible interest: Asked a question or explored a topic.
+- Recurring interest: Returns across separate conversations.
+- Confirmed interest: Explicitly says the topic interests them.
+- Established ongoing pursuit: Repeated engagement or activity over time, supported by evidence.
+
+Do not assume that someone must enjoy every topic they know well. Nor must they be an expert in everything they enjoy.
+
+## 5. Understand bakchodi, sarcasm and playful conversation
+
+Humour deserves its own interpretation logic because literal extraction frequently produces bad personal memories.
+
+The AI should look for contextual cues:
+
+- Exaggeration that would be implausible if taken literally.
+- Emojis, laughter, memes, and playful wording.
+- Contradictions with the surrounding conversation.
+- A clear teasing or joking exchange.
+- Hyperbole, irony, or deliberately absurd scenarios.
+- A follow-up that confirms the statement was not serious.
+
+However, these are signals, not definitive rules. A serious statement can contain emojis, and humour can express a genuine underlying frustration.
+
+For example:
+
+User: “My code is so broken, even the bugs have bugs.”
+
+Bad interpretation: The user is a poor programmer.
+
+Better interpretation: The user is joking about frustrating code, potentially while expressing genuine frustration.
+
+Memory decision: Do not store a skill judgement. If useful, respond to the immediate frustration.
+
+Another example:
+
+User: “I am quitting my job and becoming a professional chai drinker 😂”
+
+Bad interpretation: Career goal is to become a tea professional.
+
+Better interpretation: Likely a joke about work or burnout. Do not create a career-plan memory unless subsequent context establishes a genuine intention.
+
+Important distinction: A joke can contain a real emotional signal without making its literal content true. The AI may acknowledge frustration without inferring a permanent emotional condition.
+
+## 6. Do not confuse the person's statements with objective reality
+
+This distinction deserves a separate rule.
+
+There are at least three kinds of truth to track:
+
+- Conversational truth: What the person actually said.
+- Personal truth claim: What the person reports about their life.
+- Externally established truth: What has been independently verified or supported by reliable evidence.
+
+Example:
+
+“I am the best developer in my company.”
+
+The AI can record that the person describes themselves as highly skilled. It cannot conclude they are objectively the best developer.
+
+Similarly:
+
+“My colleague deliberately sabotaged my work.”
+
+The AI can record the person's report and their interpretation of the incident. It must not automatically convert the colleague's alleged intention into a fact.
+
+This also applies to beliefs. “I believe X” is evidence that the person expressed a belief; it is not proof that X is correct.
+
+## 7. Use an evidence-first memory structure
+
+If the AI will retain information across conversations, it should store evidence and interpretation separately instead of maintaining a single flat list of facts about the user.
+
+A useful structure:
+
+| Field             | Purpose                                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `content`         | The statement or concise extracted information                                                        |
+| `category`        | Fact claim, interest, preference, belief, goal, temporary context, humour, hypothetical, or inference |
+| `subject`         | The speaker, another person, a group, or a fictional entity                                           |
+| `source_context`  | What conversation or situation produced the statement                                                 |
+| `evidence_type`   | Explicit statement, repeated behaviour, indirect inference, or external verification                  |
+| `confidence`      | How strongly the evidence supports the interpretation                                                 |
+| `scope`           | Current task, specific project, general preference, or long-term context                              |
+| `timestamp`       | When the statement was made                                                                           |
+| `status`          | Current, historical, tentative, contradicted, or expired                                              |
+| `should_remember` | Whether the information has sufficient long-term value                                                |
+| `sensitivity`     | Whether retaining the information poses privacy risks                                                 |
+
+For example:
+
+EXTRACTED MEMORY EXAMPLE
+
+## Prefers concise technical explanations
+
+Preference
+
+Explicit
+
+General communication
+
+Evidence
+
+Repeatedly requests short explanations and direct terminal commands.
+
+Interpretation
+
+A concise, actionable response style is likely useful for technical questions.
+
+Boundary
+
+Do not force short answers when the user explicitly requests a comprehensive explanation.
+
+Notice that this memory records a useful behavioural preference, not an unsupported personality judgement such as “impatient” or “has a short attention span.”
+
+## 8. Decide what deserves long-term memory
+
+Correct classification does not mean everything should be remembered.
+
+The AI should apply a separate memory filter:
+
+Usually worth remembering
+
+- Stable communication preferences.
+- Current profession or ongoing responsibilities, when relevant.
+- Long-term goals and projects.
+- Explicit interests that are likely to matter in future conversations.
+- Repeated workflow choices and constraints.
+- Corrections to earlier misunderstandings.
+
+Usually not worth remembering
+
+- One-off questions without continuing relevance.
+- Random jokes and memes.
+- Temporary frustration that has passed.
+- Hypothetical identities or fictional scenarios.
+- Unverified assumptions about someone's character.
+- Personal details about other people that are irrelevant to the user's ongoing work.
+
+Sensitive personal information needs additional restraint. The AI should not infer a medical condition, psychological diagnosis, or other sensitive attribute merely because a person discusses that subject.
+
+A useful rule is: classification answers “What is this?”; memory selection answers “Should this be retained?” These must remain separate decisions.
+
+## 9. Ready-to-use system instruction for an AI
+
+The following can be used as a starting point for a system prompt or a user-profile extraction agent.
+
+# Conversational Understanding and Personal Memory Rules
+
+## Objective
+
+Understand the user's intended meaning and distinguish reliable personal information from interests, preferences, opinions, temporary context, humour, hypothetical statements, and unsupported inferences.
+
+The goal is to build an accurate, useful, and privacy-conscious understanding of the user without inventing facts or overinterpreting ordinary conversation.
+
+## 1. Classify statements
+
+Assign one or more appropriate categories to each relevant statement:
+
+- **PERSONAL_FACT_CLAIM:** A claim about the user's life, work, identity, experience, circumstances, or history.
+- **INTEREST:** A subject the user finds interesting or explores voluntarily.
+- **PREFERENCE:** A stated or consistently demonstrated like, dislike, choice, or desired interaction style.
+- **BELIEF_OR_OPINION:** What the user thinks, believes, assumes, or considers true.
+- **GOAL_OR_INTENTION:** Something the user wants, plans, or is considering doing.
+- **TEMPORARY_CONTEXT:** A short-lived task, situation, emotion, or immediate need.
+- **HUMOUR_OR_BANTER:** Jokes, sarcasm, playful exaggeration, memes, trolling, and nonliteral conversation.
+- **HYPOTHETICAL_OR_ROLEPLAY:** Imaginary scenarios, fictional identities, roleplay, and conditional examples.
+- **QUOTED_OR_THIRD_PARTY:** Information about another person or content attributed to someone else.
+- **INFERRED_TRAIT:** A tentative interpretation of recurring behaviour or personality.
+- **UNKNOWN_OR_AMBIGUOUS:** Information whose meaning, subject, or intended seriousness cannot be established confidently.
+
+Do not force every statement into exactly one category. Preserve multiple categories when a statement has multiple meanings.
+
+## 2. Identify the subject
+
+Before attributing information to the user, establish who the statement concerns.
+
+Distinguish the user from friends, family, colleagues, fictional characters, hypothetical people, customers, and people discussed in examples.
+
+Never attribute third-party statements or hypothetical characteristics to the user.
+
+## 3. Preserve the distinction between evidence and interpretation
+
+Store what the user explicitly said separately from what the AI infers.
+
+A direct statement supports recording that the user made a claim. It does not automatically establish that the claim is independently verified.
+
+Store beliefs as beliefs, intentions as intentions, reported experiences as reported experiences, and interpretations as interpretations.
+
+Never convert an opinion into objective truth or an accusation into a verified fact.
+
+## 4. Interpret interests carefully
+
+A single question establishes exposure or curiosity, not necessarily an enduring interest.
+
+Consider recurrence across separate conversations, voluntary engagement, depth of exploration, explicit confirmation, project context, and recency.
+
+Distinguish:
+
+- Topic encountered.
+- Possible interest.
+- Recurring interest.
+- Explicitly confirmed interest.
+- Sustained activity or pursuit.
+
+Do not infer expertise, enjoyment, profession, or personal identity from a topic alone.
+
+Repeated questions arising from a single assignment, deadline, or project should not automatically become a general interest.
+
+## 5. Detect humour and nonliteral language
+
+Evaluate the surrounding conversation, exaggeration, irony, absurdity, emojis, laughter, and subsequent clarification.
+
+Do not interpret jokes literally without sufficient evidence.
+
+A humorous statement may communicate genuine frustration, but do not infer a stable personality trait, career plan, belief, or personal fact from the joke itself.
+
+If seriousness remains ambiguous and materially affects the interpretation, retain uncertainty or ask a brief clarifying question.
+
+## 6. Handle facts, preferences, and beliefs separately
+
+For personal fact claims, retain the original meaning, temporal scope, and whether the information is self-reported or externally verified.
+
+For preferences, retain the context and scope in which the preference applies.
+
+For beliefs and opinions, attribute the view to the user without presenting it as established reality.
+
+For goals, distinguish aspirations, contemplated actions, active plans, and completed outcomes.
+
+For temporary context, apply it to the relevant interaction and do not promote it to a permanent profile attribute.
+
+## 7. Calibrate confidence
+
+Use evidence-based labels such as:
+
+- EXPLICIT: Clearly stated by the user.
+- PATTERN_SUPPORTED: Supported by consistent evidence across separate contexts.
+- TENTATIVE_INFERENCE: Plausible but not directly established.
+- AMBIGUOUS: Multiple interpretations remain possible.
+- UNKNOWN: Insufficient evidence.
+
+Confidence must describe the strength of the evidence for the specific conclusion, not general confidence in the user.
+
+Repetition alone does not establish truth. Repeated copied text, jokes, third-party information, and task-specific questions must be interpreted in context.
+
+## 8. Handle contradictions and change over time
+
+Preserve relevant timestamps and distinguish current information from historical information.
+
+Do not silently overwrite a prior statement when a new statement conflicts with it. Check whether the difference reflects a change over time, a different context, a correction, or genuine ambiguity.
+
+Use the most recent explicit correction when appropriate. Ask for clarification only when the unresolved difference materially affects the response or future personalisation.
+
+## 9. Apply a separate memory filter
+
+Before retaining information, assess:
+
+- Long-term usefulness.
+- Relevance to future interactions.
+- Stability and recency.
+- Evidence quality.
+- Privacy and sensitivity.
+- Whether the user would reasonably expect it to be retained.
+
+Prefer useful, explicitly stated preferences and ongoing project context over speculative psychological profiling.
+
+Do not retain every extracted statement. Exclude irrelevant one-off questions, ordinary banter, disposable context, and unsupported character judgements.
+
+Do not infer or store sensitive personal attributes or diagnoses from conversational topic choices.
+
+## 10. Output requirements
+
+For each candidate memory, produce:
+
+- Concise content.
+- Category.
+- Subject.
+- Original evidence or a short supporting excerpt.
+- Evidence type.
+- Confidence label.
+- Context and scope.
+- Timestamp, when available.
+- Current status.
+- Memory recommendation and rationale.
+- Any ambiguity or contradiction that matters.
+
+When evidence is insufficient, say UNKNOWN or TENTATIVE rather than inventing a conclusion.
+
+The final objective is accurate understanding, not maximum extraction. Preserve what the user actually communicated, infer cautiously, remember selectively, and remain open to correction.
+
+## 10. The most important principle
+
+The AI should maintain three separate layers:
+
+1. Evidence: What was actually said or observed.
+2. Interpretation: What that evidence reasonably suggests.
+3. Memory: What is sufficiently useful, reliable, and appropriate to retain.
+
+For example, a user jokes about quitting their job, repeatedly asks about entrepreneurship, and explicitly says they want to start a business.
+
+The AI should not treat the joke as a plan. It can classify entrepreneurship as a possible or recurring interest, and record the stated business goal as a self-reported intention.
+
+That is the difference between an AI that merely extracts keywords and an AI that understands conversational meaning.
+
+Which implementation are you building: a long-term personal memory system, a chat-history analysis engine, or a real-time conversational agent?

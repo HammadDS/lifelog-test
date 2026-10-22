@@ -5,15 +5,27 @@ import { ACCESS, BACKEND, REFRESH, UNLOCK, clearSession, forwardHeaders, storeTo
 // Server-side only: the browser never sees a token or the backend URL.
 
 export type Message = { role: "user" | "assistant"; text: string; at: string };
-export type Fact = { id: number; key: string; value: string; learned_at: string };
+// See docs/memory-standard.md: what is kept, and how strength is counted.
+export type Fact = {
+  id: number;
+  key: string;
+  value: string;
+  category: "fact" | "goal" | "belief" | "preference";
+  quote: string | null; // the user's own words it came from; null once they edited it, or from before quotes
+  learned_at: string;
+};
 export type Interest = {
   id: number;
   name: string;
+  kind: "interest" | "person";
   status: "active" | "fading" | "dropped";
   source: string;
   first_seen: string;
   last_mentioned: string;
+  days: string[]; // days it came up in a chat, oldest first
+  strength: "mentioned" | "recurring" | "established";
   facts: Fact[];
+  history: (Fact & { valid_to: string })[]; // values that newer ones replaced
 };
 export type Me = {
   email: string;
@@ -38,7 +50,7 @@ export type ChatSummary = {
 export type Chat = ChatSummary & { transcript: Message[] };
 export type Notice = {
   id: number;
-  kind: "follow_up" | "decay_check" | "quiet";
+  kind: "follow_up" | "decay_check" | "quiet" | "check_in" | "weekly";
   question: string;
   reason: string;
   interest: string | null;
@@ -82,14 +94,15 @@ export type Insights = {
   year: { day: string; mood: number }[];
 };
 export type Reflection = {
-  week: string;
+  first_day: string;
+  last_day: string; // a Monday-to-Sunday week unless they picked other days, at most 31
   content: { summary: string; themes: string[]; mood: string; wins: string[]; carry_forward: string[] };
   created_at: string;
 };
 
 /** A token the backend refused although it looked fresh: refresh once via /session, then return here. */
 export async function refused(): Promise<never> {
-  const here = (await headers()).get("x-lifelog-url") ?? "/journal";
+  const here = (await headers()).get("x-lifelog-url") ?? "/home";
   redirect(`/session?next=${encodeURIComponent(here)}`);
 }
 

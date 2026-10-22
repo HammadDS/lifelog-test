@@ -1,6 +1,5 @@
 import { ArrowDown, ArrowUp, Fire } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import MoodIcon from "@/components/mood-icon";
@@ -8,25 +7,26 @@ import MoodYear from "@/components/mood-year";
 import PageHeader from "@/components/page-header";
 import { MemorySkeleton } from "@/components/skeletons";
 import { read, type Insights, type Interest, type Me, type Reflection } from "@/lib/backend";
-import { mondayOf, todayIn } from "@/lib/format";
+import { todayIn } from "@/lib/format";
 import { hue } from "@/lib/hues";
 import { mood } from "@/lib/moods";
+import Lately from "./lately";
 import Reflections from "./reflections";
 
-export const metadata: Metadata = { title: "Insights" };
+export const metadata: Metadata = { title: "Home" };
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 md:px-8 md:py-12">
-      <PageHeader title="Insights" subtitle="What your journal shows about your weeks, your moods and what lifts them." />
+    <main className="mx-auto max-w-5xl px-5 py-8 md:px-8 md:py-12">
+      <PageHeader title="Lately" subtitle="What you've been into, and what your journal shows about your weeks and moods." />
       <Suspense fallback={<MemorySkeleton />}>
-        <InsightsView />
+        <HomeView />
       </Suspense>
     </main>
   );
 }
 
-async function InsightsView() {
+async function HomeView() {
   await connection();
   const [insights, reflections, me, interests] = await Promise.all([
     read<Insights>("/insights"),
@@ -44,10 +44,25 @@ async function InsightsView() {
     year: [],
   };
   const { this_week, last_week } = data.mood_week;
-  const onMind = (interests ?? []).filter((i) => i.status !== "dropped").slice(0, 10);
 
   return (
     <div className="flex flex-col gap-14">
+      <section aria-labelledby="lately-heading">
+        <h2 id="lately-heading" className="font-display text-2xl font-semibold tracking-tight">
+          What you&apos;ve been into
+        </h2>
+        <p className="mt-1 mb-6 max-w-[60ch] text-ink-soft">
+          From your chats: the things and people you talk about. A line joins two that came up on the same days in the
+          last 30. Tap one to see what Lifelog knows, in your own words.
+        </p>
+        <Lately
+          name={me?.name ?? null}
+          interests={interests ?? []}
+          timezone={me?.timezone ?? "UTC"}
+          now={new Date().toISOString()}
+        />
+      </section>
+
       <dl className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Stat label="day streak" value={data.streak.current} icon={<Fire size={22} weight="fill" className="text-accent" aria-hidden />} />
         <Stat label="best streak" value={data.streak.longest} />
@@ -76,7 +91,7 @@ async function InsightsView() {
         </div>
       </dl>
 
-      <Reflections reflections={reflections ?? []} week={mondayOf(today)} hasJournal={data.days_journaled > 0} />
+      <Reflections reflections={reflections ?? []} today={today} hasJournal={data.days_journaled > 0} />
 
       <section aria-labelledby="patterns-heading">
         <h2 id="patterns-heading" className="font-display text-2xl font-semibold tracking-tight">
@@ -123,29 +138,6 @@ async function InsightsView() {
             : "Every mood you log becomes one square."}
         </p>
         <MoodYear year={data.year} today={today} />
-      </section>
-
-      <section aria-labelledby="mind-heading">
-        <h2 id="mind-heading" className="font-display text-2xl font-semibold tracking-tight">
-          On your mind lately
-        </h2>
-        {onMind.length > 0 ? (
-          <>
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {onMind.map((i) => (
-                <li key={i.id} className={`rounded-full px-4 py-2 text-sm font-medium ${hue(i.name).chip}`}>
-                  {i.name}
-                  <span className="ml-1.5 opacity-70">{i.facts.length}</span>
-                </li>
-              ))}
-            </ul>
-            <Link href="/memory" className="mt-4 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline">
-              See what Lifelog remembers
-            </Link>
-          </>
-        ) : (
-          <p className="mt-2 text-ink-soft">The things you talk about most will show up here.</p>
-        )}
       </section>
     </div>
   );

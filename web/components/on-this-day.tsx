@@ -12,7 +12,7 @@ export default function OnThisDay({ memories }: { memories: Memory[] }) {
       <h2 id={`on-this-day-${memories[0].day}`} className="font-display text-2xl font-semibold tracking-tight">
         On this day
       </h2>
-      <ul className="-mx-4 mt-5 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+      <ul className="-mx-5 mt-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:px-0">
         {memories.map((m) => {
           const feeling = mood(m.mood);
           return (

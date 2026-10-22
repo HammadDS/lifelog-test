@@ -61,7 +61,7 @@ export default function NewChat(props: Props) {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
-      <header className="flex items-start justify-between gap-4 px-4 pb-2 pt-6 md:px-8 lg:pt-8">
+      <header className="flex items-start justify-between gap-4 px-5 pb-2 pt-6 md:px-8 lg:pt-8">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
             {greeting}
@@ -80,7 +80,7 @@ export default function NewChat(props: Props) {
         </Link>
       </header>
 
-      <div ref={list} className="flex flex-1 flex-col overflow-y-auto px-4 py-4 md:px-8" aria-live="polite">
+      <div ref={list} className="flex flex-1 flex-col overflow-y-auto px-5 py-4 md:px-8" aria-live="polite">
         {pending.length ? (
           <Messages messages={pending} timezone={timezone} now={now} animateFrom={0} typing />
         ) : (
@@ -127,7 +127,7 @@ export default function NewChat(props: Props) {
         )}
       </div>
 
-      <div className="px-4 pb-4 md:px-8 md:pb-6">
+      <div className="px-5 pb-4 md:px-8 md:pb-6">
         {error && (
           <p role="alert" className="mb-2 px-2 text-sm text-red-700 dark:text-red-400">
             {error}

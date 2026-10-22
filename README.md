@@ -28,9 +28,14 @@ table first and is deleted once the mail server takes it; a failed send is retri
   Whisper; the audio isn't kept). Recall: a new message brings back related things said in older chats (self-hosted
   multilingual-e5-small embeddings in pgvector; `make recall` embeds chats loaded from elsewhere).
 - **Notifications**: questions Lifelog asks on its own (follow-ups, quiet-interest checks, a hello after a quiet
-  spell), max three a week, each with a one-sentence reason. Answering opens a chat Lifelog starts.
+  spell, an evening check-in), one a day, each with a one-sentence reason. Answering opens a chat Lifelog starts.
+  On Saturdays, one more: a look back at the week, which opens Home's weekly section.
 - **Journal**: a page per day with mood, activities, the entry Lifelog writes, prompts, photos, calendar, streak,
-  On this day. **Insights**: weekly look back, mood patterns, a year of moods. **Memory**, **Search**, **Settings**.
+  On this day. **Home**: a map of what you've been into lately, a look back over this week or days you pick
+  (up to 31), mood patterns, a year of moods.
+- **Memory**: what Lifelog keeps from chats, by the rules in `docs/memory-standard.md`: only literal statements in your
+  own words (each detail shows the quote), other people kept apart, history kept, strength counted from days.
+  `make eval-memory` measures it. **Search**, **Settings**.
 
 ## Accounts and security
 

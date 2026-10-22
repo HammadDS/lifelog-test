@@ -11,7 +11,7 @@ export default function VerifyBanner({ email }: { email: string }) {
   const [pending, start] = useTransition();
   if (hidden) return null;
   return (
-    <div className="flex items-center gap-3 border-b border-line bg-accent-soft px-4 py-2.5 text-sm text-accent-soft-ink md:px-8">
+    <div className="flex items-center gap-3 border-b border-line bg-accent-soft px-5 py-2.5 text-sm text-accent-soft-ink md:px-8">
       <EnvelopeSimple size={18} className="shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">
         {state?.done ?? state?.error ?? (

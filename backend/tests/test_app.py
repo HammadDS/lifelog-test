@@ -6,17 +6,18 @@ import sys
 import wave
 from datetime import date, timedelta
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import anthropic
 import httpx2
 import pytest
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from app import llm, main, recall, voice
+from app import llm, main, notify, recall, voice
 from app.db import Conversation, Engagement, Interest, Lock, Notification, Recollection, Session, User, now
 from app.security import read_access_token
-from conftest import PASSWORD, say, stranger, user_id
+from conftest import PASSWORD, say, statement, stranger, user_id
 
 
 def test_rejects_missing_and_bad_tokens(client):
@@ -223,7 +224,7 @@ def test_backfill_embeds_older_chats_once(api):
 
 def test_me_settings_and_stats(api, fake_llm):
     fake_llm["extract"].append([{"name": "running", "facts": []}])
-    say(api, "Ran 5k")
+    say(api, "Ran 5k this morning")
     me = api.get("/me").json()
     assert me["name"] is None and me["timezone"] == "UTC" and me["checkins_enabled"] is True
     assert me["stats"] == {"conversations": 1, "messages": 2, "interests": 1}
@@ -243,10 +244,10 @@ def test_profile_prompt_uses_name_and_local_time(api, fake_llm):
 
 def test_export_has_everything(api, fake_llm):
     fake_llm["extract"].append([{"name": "chess", "facts": [{"key": "opening", "value": "sicilian"}]}])
-    say(api, "Chess night")
+    say(api, "Chess night with friends")
     data = api.get("/me/export").json()
     assert data["memory"][0]["facts"][0]["value"] == "sicilian"
-    assert data["conversations"][0]["transcript"][0]["text"] == "Chess night"
+    assert data["conversations"][0]["transcript"][0]["text"] == "Chess night with friends"
     assert data["account"]["stats"]["messages"] == 2
 
 
@@ -268,11 +269,13 @@ def test_export_is_streamed_in_the_same_format(api, fake_llm):
 def test_edit_and_forget_memory(api, fake_llm):
     fake_llm["extract"].append([{"name": "guitar", "facts": [{"key": "brand", "value": "yamaha"},
                                                              {"key": "level", "value": "beginner"}]}])
-    say(api, "Guitar practice")
+    say(api, "Guitar practice after work")
     [guitar] = api.get("/profile").json()
     brand, level = guitar["facts"]
+    assert brand["quote"] == "Guitar practice after work"
 
     assert api.patch(f"/facts/{brand['id']}", json={"value": " fender "}).json()["value"] == "fender"
+    assert api.get("/profile").json()[0]["facts"][0]["quote"] is None  # their correction, not their words any more
     assert api.delete(f"/facts/{level['id']}").status_code == 204
     assert api.patch(f"/interests/{guitar['id']}", json={"status": "dropped"}).status_code == 200
     [guitar] = api.get("/profile").json()
@@ -285,7 +288,7 @@ def test_edit_and_forget_memory(api, fake_llm):
 
 def test_cannot_touch_someone_elses_memory(api, fake_llm):
     fake_llm["extract"].append([{"name": "chess", "facts": [{"key": "opening", "value": "sicilian"}]}])
-    say(api, "Chess")
+    say(api, "Played chess today")
     [chess] = api.get("/profile").json()
     convo_id = api.get("/conversations").json()[0]["id"]
 
@@ -293,6 +296,101 @@ def test_cannot_touch_someone_elses_memory(api, fake_llm):
     assert api.patch(f"/facts/{chess['facts'][0]['id']}", json={"value": "x"}, headers=stranger_headers).status_code == 404
     assert api.delete(f"/interests/{chess['id']}", headers=stranger_headers).status_code == 404
     assert api.get(f"/conversations/{convo_id}", headers=stranger_headers).status_code == 404
+
+
+# --- memory standard (docs/memory-standard.md) ---
+
+EXAMPLE = ("Finally hit 175 on deadlift today. Bilal says I'll be on Olympia next year lol. "
+           "Hira's mid-terms start Monday. Honestly thinking of quitting my job haha. Was Nietzsche right?")
+
+
+def test_only_serious_lasting_statements_are_kept(api, fake_llm):
+    fake_llm["extract"].append({"statements": [
+        statement("Finally hit 175 on deadlift today", topic="gym", key="deadlift", value="175kg PR"),
+        statement("Bilal says I'll be on Olympia next year lol", category="joke", serious="no", topic="gym",
+                  key="goal", value="Olympia"),
+        statement("Honestly thinking of quitting my job haha", category="goal", serious="unclear", topic="work",
+                  key="plan", value="quit"),
+        statement("Was Nietzsche right?", category="question", topic="philosophy"),
+    ]})
+    say(api, EXAMPLE)
+    [gym] = api.get("/profile").json()  # no work, no philosophy: a joke, a maybe and a question start nothing
+    assert gym["name"] == "gym" and [(f["key"], f["value"], f["quote"]) for f in gym["facts"]] == [
+        ("deadlift", "175kg PR", "Finally hit 175 on deadlift today")]
+
+
+def test_a_memory_needs_the_users_own_words(api, fake_llm):
+    fake_llm["extract"].append({"statements": [
+        statement("I train five days a week", topic="gym", key="schedule", value="5 days"),  # not in the message
+        statement("Nice. How did it go?", topic="gym", key="mood", value="good"),  # Lifelog's words, not theirs
+        statement("Bilal", topic="gym", key="spotter", value="Bilal"),  # theirs, but a lone name shows nothing
+    ]})
+    say(api, EXAMPLE)
+    assert api.get("/profile").json() == []
+
+
+def test_other_people_get_their_own_place(api, fake_llm):
+    fake_llm["extract"].append({"statements": [
+        statement("Hira's mid-terms start Monday", about="Hira", topic="Hira", key="exams", value="mid-terms Monday"),
+    ]})
+    say(api, EXAMPLE)
+    [hira] = api.get("/profile").json()
+    assert (hira["name"], hira["kind"], hira["facts"][0]["key"]) == ("Hira", "person", "exams")
+
+    fake_llm["extract"].append({"statements": [
+        statement("hira's mid-terms went fine", about="hira", topic="hira", key="exams", value="went fine")]})
+    say(api, "Hira's mid-terms went fine")
+    [hira] = api.get("/profile").json()  # the same Hira, whatever the case
+    assert [f["value"] for f in hira["facts"]] == ["went fine"]
+    say(api, "Anyway")
+    assert "People in their life:\n- Hira (exams: went fine)" in fake_llm["profiles"][-1]
+
+
+def test_a_new_value_keeps_the_old_one_as_history(api, fake_llm):
+    fake_llm["extract"].append({"statements": [statement("Deadlift 170 today", topic="gym", key="deadlift", value="170kg")]})
+    say(api, "Deadlift 170 today")
+    fake_llm["extract"].append({"statements": [
+        statement("Finally hit 175 on deadlift", topic="gym", key="Deadlift", value="175kg"),
+        statement("want 180 by December", category="goal", topic="gym", key="goal", value="180kg by December"),
+        statement("180 with a dodgy shoulder is rash", category="belief", topic="gym", key="deadlift", value="rash"),
+    ]})
+    say(api, "Finally hit 175 on deadlift, want 180 by December. 180 with a dodgy shoulder is rash")
+    [gym] = api.get("/profile").json()  # a belief under the same key never ends the fact
+    assert [(f["key"], f["value"], f["category"]) for f in gym["facts"]] == [
+        ("deadlift", "175kg", "fact"), ("goal", "180kg by December", "goal"), ("deadlift", "rash", "belief")]
+    assert [(h["value"], h["quote"]) for h in gym["history"]] == [("170kg", "Deadlift 170 today")]
+    assert gym["history"][0]["valid_to"] is not None
+    say(api, "Anyway")
+    assert "goal: 180kg by December (goal)" in fake_llm["profiles"][-1]  # a wish isn't taken for a done deal
+
+
+def test_questions_and_moods_count_a_day_for_a_known_topic(api, fake_llm):
+    fake_llm["extract"].append([{"name": "philosophy", "facts": []}])
+    say(api, "Reading Kant again tonight")
+    fake_llm["extract"].append({"statements": [
+        statement("Was Nietzsche right?", category="question", topic="philosophy"),
+        statement("so tired today", category="temporary", topic="sleep", key="tired", value="yes"),
+    ]})
+    say(api, "Was Nietzsche right? so tired today")
+    [philosophy] = api.get("/profile").json()  # no "sleep" topic from a passing mood
+    assert len(philosophy["days"]) == 1 and philosophy["strength"] == "mentioned"  # one day, however many messages
+
+
+def test_strength_is_counted_from_days():
+    from app.main import _strength
+    d = date(2026, 10, 1)
+    assert _strength([d, d + timedelta(days=1)]) == "mentioned"
+    assert _strength([d, d + timedelta(days=3), d + timedelta(days=6)]) == "recurring"
+    assert _strength([d, d + timedelta(days=7), d + timedelta(days=14)]) == "established"
+
+
+def test_people_get_no_decay_checks(api, fake_llm):
+    fake_llm["extract"].append({"statements": [
+        statement("Hira's mid-terms start Monday", about="Hira", key="exams", value="mid-terms")]})
+    say(api, EXAMPLE)
+    with Session.begin() as s:  # not mentioned for two months: an interest would get "How's ... going?"
+        s.scalar(select(Interest).where(Interest.user_id == user_id(api))).last_confirmed = now() - timedelta(days=60)
+    assert api.get("/notifications").json() == []
 
 
 # --- timeline ---
@@ -360,6 +458,9 @@ def test_decay_check_still_or_stopped(api, fake_llm):
     assert len(first) == 1 and first[0]["kind"] == "decay_check"  # one check at a time
     assert first[0]["question"].startswith("How's ") and "in 2" in first[0]["reason"]
     assert api.post(f"/notifications/{first[0]['id']}/stopped").status_code == 204
+    assert [n for n in api.get("/notifications").json() if n["status"] == "pending"] == []  # one question a day
+    with Session.begin() as s:  # the next day
+        s.get(Notification, first[0]["id"]).created_at = now() - timedelta(days=1)
 
     second = [n for n in api.get("/notifications").json() if n["status"] == "pending"]
     assert len(second) == 1 and second[0]["interest"] != first[0]["interest"]
@@ -369,7 +470,7 @@ def test_decay_check_still_or_stopped(api, fake_llm):
     assert api.post(f"/notifications/{second[0]['id']}/still").status_code == 409  # already answered
 
 
-def test_weekly_budget_and_quiet_hello(api, fake_llm):
+def test_one_question_a_day_and_quiet_hello(api, fake_llm):
     with Session.begin() as s:  # a new account that has been silent for four days
         s.get(User, user_id(api)).created_at = now() - timedelta(days=4)
     [hello] = api.get("/notifications").json()
@@ -380,7 +481,36 @@ def test_weekly_budget_and_quiet_hello(api, fake_llm):
         fake_llm["extract"].append({"open_thread": q})
         say(api, q)
     deliver_now(api)
-    assert len(api.get("/notifications").json()) <= 3  # never more than three a week
+    assert [n["kind"] for n in api.get("/notifications").json()] == ["quiet"]  # today's question is asked
+
+
+def test_evening_check_in_only_when_nothing_written_today(api, fake_llm, monkeypatch):
+    monkeypatch.setattr(notify, "_clock", lambda user: now().astimezone(ZoneInfo(user.timezone)).replace(hour=20))
+    [check_in] = api.get("/notifications").json()
+    assert (check_in["kind"], check_in["question"]) == ("check_in", "How was today?")
+    assert len(api.get("/notifications").json()) == 1
+
+    other = stranger(api)
+    say(api, "Long day but a good one")  # someone who has written today gets no check-in
+    assert api.get("/notifications", headers=other).json()[0]["kind"] == "check_in"
+    with Session.begin() as s:
+        s.execute(delete(Notification))
+    assert api.get("/notifications").json() == []
+
+
+def test_saturday_brings_a_look_back_at_the_week(api, fake_llm, monkeypatch):
+    def saturday(user):
+        local = now().astimezone(ZoneInfo(user.timezone))
+        return local + timedelta(days=5 - local.weekday())  # this week's, so today's chat is in it
+    monkeypatch.setattr(notify, "_clock", saturday)
+    assert api.get("/notifications").json() == []  # nothing written this week: nothing to look back on
+
+    say(api, "Gym and then a long chat with Hira")
+    [weekly] = [n for n in api.get("/notifications").json() if n["kind"] == "weekly"]
+    assert weekly["question"] == "Your week, looked back" and weekly["reason"].startswith("It's Saturday.")
+    assert api.post(f"/notifications/{weekly['id']}/answer").json() == {"conversation_id": None}  # it opens Home
+    assert api.post(f"/notifications/{weekly['id']}/answer").json() == {"conversation_id": None}
+    assert len([n for n in api.get("/notifications").json() if n["kind"] == "weekly"]) == 1  # once a Saturday
 
 
 def test_no_questions_when_check_ins_are_off(api, fake_llm):
@@ -491,20 +621,30 @@ def test_streak_rules():
     assert main._streak({d - timedelta(days=2)}, d)["current"] == 0
 
 
-def test_weekly_reflection(api, fake_llm):
+def days(first: date, last: date) -> dict:
+    return {"first_day": first.isoformat(), "last_day": last.isoformat()}
+
+
+def test_look_back_over_a_week_or_picked_days(api, fake_llm):
     monday = today() - timedelta(days=today().weekday())
-    assert api.post(f"/reflections/{monday.isoformat()}").status_code == 422  # nothing logged yet
+    week = days(monday, monday + timedelta(days=6))
+    assert api.post("/reflections", json=week).status_code == 422  # nothing logged yet
     api.patch(f"/days/{today().isoformat()}", json={"mood": 4, "prompts": {"good": ["won a game"]}})
     say(api, "Won a game at last")
 
-    r = api.post(f"/reflections/{monday.isoformat()}")
+    r = api.post("/reflections", json=week)
     assert r.status_code == 201 and r.json()["content"]["summary"] == "A good week."
     assert "won a game" in fake_llm["reflections"][-1] and "Won a game at last" in fake_llm["reflections"][-1]
-    api.post(f"/reflections/{monday.isoformat()}")  # writing again replaces it
-    assert len(api.get("/reflections").json()) == 1
+    api.post("/reflections", json=week)  # the same days again replace it
+    three = days(today() - timedelta(days=2), today())
+    assert api.post("/reflections", json=three).status_code == 201  # other days are another look back
+    assert [(x["first_day"], x["last_day"]) for x in api.get("/reflections").json()] == sorted(
+        [(week["first_day"], week["last_day"]), (three["first_day"], three["last_day"])], key=lambda x: x[::-1],
+        reverse=True)
 
-    assert api.post(f"/reflections/{(monday + timedelta(days=1)).isoformat()}").status_code == 422
-    assert api.post(f"/reflections/{(monday + timedelta(days=7)).isoformat()}").status_code == 422
+    assert api.post("/reflections", json=days(today(), today() - timedelta(days=1))).status_code == 422  # backwards
+    assert api.post("/reflections", json=days(today() - timedelta(days=31), today())).status_code == 422  # 32 days
+    assert api.post("/reflections", json=days(today() + timedelta(days=1), today() + timedelta(days=2))).status_code == 422
     assert "reflections" in api.get("/me/export").json()
 
 
@@ -514,16 +654,17 @@ def test_entries_and_reflections_count_toward_the_daily_limit(api, monkeypatch):
     say(api, "Won a game at last")
     assert api.post(f"/days/{today().isoformat()}/write").status_code == 200
     assert api.post(f"/days/{today().isoformat()}/write").status_code == 429
-    assert api.post(f"/reflections/{monday.isoformat()}").status_code == 429
+    assert api.post("/reflections", json=days(monday, monday + timedelta(days=6))).status_code == 429
     assert say(api, "And another").status_code == 429  # one budget for every model call
 
 
 def test_entries_and_reflections_are_rate_limited(api):
     monday = today() - timedelta(days=today().weekday())
     say(api, "Won a game at last")
-    for path in (f"/days/{today().isoformat()}/write", f"/reflections/{monday.isoformat()}"):
-        assert all(api.post(path).status_code in (200, 201) for _ in range(10))
-        assert api.post(path).status_code == 429
+    week = days(monday, monday + timedelta(days=6))
+    for path, body in ((f"/days/{today().isoformat()}/write", None), ("/reflections", week)):
+        assert all(api.post(path, json=body).status_code in (200, 201) for _ in range(10))
+        assert api.post(path, json=body).status_code == 429
 
 
 # --- passcode lock ---
@@ -757,10 +898,11 @@ def test_recalled_messages_reach_the_system_prompt(fake_api):
 
 def test_extract_parses_structured_output(fake_api):
     sent, answers = fake_api
-    result = {"interests": [{"name": "chess", "facts": []}], "open_thread": "Did you win?"}
+    result = {"statements": [statement("Played chess", category="interest", topic="chess")], "open_thread": "Did you win?"}
     answers.append((json.dumps(result), "end_turn"))
-    assert llm.extract({"chess": ["opening"]}, [], [{"role": "user", "text": "Played chess"}]) == result
-    assert "chess: opening" in sent[0]["body"]["messages"][0]["content"]  # known keys reach the model
+    assert llm.extract({"chess": ["opening"]}, {"Bilal": ["relation"]}, [], [{"role": "user", "text": "Played chess"}]) == result
+    prompt = sent[0]["body"]["messages"][0]["content"]
+    assert "chess: opening" in prompt and "Bilal: relation" in prompt  # what is stored reaches the model
     assert sent[0]["body"]["output_config"]["format"]["type"] == "json_schema"
 
 
@@ -781,7 +923,7 @@ def test_cli_path_runs_with_tools_off(monkeypatch, tmp_path):
     fake.write_text(
         "import json, sys\n"
         f"open({str(tmp_path / 'args.json')!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'stdin': sys.stdin.read()}}))\n"
-        "print(json.dumps({'is_error': False, 'result': ' Hey! ', 'structured_output': {'interests': [], 'open_thread': ''}}))\n"
+        "print(json.dumps({'is_error': False, 'result': ' Hey! ', 'structured_output': {'statements': [], 'open_thread': ''}}))\n"
     )
     monkeypatch.setattr(llm, "CLAUDE_CMD", f"{sys.executable} {fake}")
 
@@ -793,7 +935,7 @@ def test_cli_path_runs_with_tools_off(monkeypatch, tmp_path):
     assert "Today is Monday." in argv[argv.index("--system-prompt") + 1]
     assert "User: Long day" in sent["stdin"]
 
-    assert llm.extract({}, [], [{"role": "user", "text": "Long day"}]) == {"interests": [], "open_thread": ""}
+    assert llm.extract({}, {}, [], [{"role": "user", "text": "Long day"}]) == {"statements": [], "open_thread": ""}
 
 
 def test_voice_note_becomes_text(api, monkeypatch):

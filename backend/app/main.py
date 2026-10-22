@@ -26,12 +26,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
 from app import auth, config, llm, mail, notify, recall, voice
 from app.auth import any_user, confirm_password, current_user
-from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Notification,
-                    OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
+from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Mention,
+                    Notification, OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
 from app.security import digest, limiter
 
 log = logging.getLogger("uvicorn.error")  # shows up in the server log next to uvicorn's own lines
@@ -396,18 +397,39 @@ def profile(user_id: int = Depends(current_user)):
         interests = s.scalars(
             select(Interest).where(Interest.user_id == user_id).order_by(Interest.last_mentioned.desc())
         ).all()
+        days: dict[int, list[date]] = {}
+        for interest_id, day in s.execute(select(Mention.interest_id, Mention.day).join(Interest)
+                                          .where(Interest.user_id == user_id).order_by(Mention.day)):
+            days.setdefault(interest_id, []).append(day)
         return [
             {
                 "id": i.id,
                 "name": i.name,
+                "kind": i.kind,
                 "status": i.status,
                 "source": i.source,
                 "first_seen": i.first_seen,
                 "last_mentioned": i.last_mentioned,
-                "facts": [{"id": f.id, "key": f.key, "value": f.value, "learned_at": f.learned_at} for f in i.facts],
+                "days": days.get(i.id, []),
+                "strength": _strength(days.get(i.id, [])),
+                "facts": [_fact(f) for f in i.facts],
+                "history": [{**_fact(f), "valid_to": f.valid_to} for f in i.history],
             }
             for i in interests
         ]
+
+
+def _fact(f: Fact) -> dict:
+    return {"id": f.id, "key": f.key, "value": f.value, "category": f.category, "quote": f.quote,
+            "learned_at": f.learned_at}
+
+
+def _strength(days: list[date]) -> str:
+    """Counted, never judged by the model (docs/memory-standard.md): under three separate days is a mention, three or
+    more is recurring, and three or more spread over at least two weeks is established."""
+    if len(days) < 3:
+        return "mentioned"
+    return "established" if (days[-1] - days[0]).days >= 14 else "recurring"
 
 
 @app.patch("/interests/{interest_id}")
@@ -429,7 +451,8 @@ def delete_interest(interest_id: int, user_id: int = Depends(current_user)):
 def update_fact(fact_id: int, body: FactIn, user_id: int = Depends(current_user)):
     with Session.begin() as s:
         fact = _owned_fact(s, user_id, fact_id)
-        fact.value, fact.learned_at = body.value.strip(), now()
+        # A correction, not a change over time: fixed in place, and no longer backed by a quote of theirs.
+        fact.value, fact.learned_at, fact.quote = body.value.strip(), now(), None
         return {"id": fact.id, "key": fact.key, "value": fact.value}
 
 
@@ -588,51 +611,63 @@ def insights(user_id: int = Depends(current_user)):
     }
 
 
+MAX_LOOK_BACK_DAYS = 31
+
+
+class LookBackIn(BaseModel):
+    first_day: date
+    last_day: date
+
+
 @app.get("/reflections")
 def reflections(user_id: int = Depends(current_user)):
     with Session() as s:
-        rows = s.scalars(select(Reflection).where(Reflection.user_id == user_id).order_by(Reflection.week.desc()))
-        return [{"week": r.week, "content": r.content, "created_at": r.created_at} for r in rows]
+        rows = s.scalars(select(Reflection).where(Reflection.user_id == user_id)
+                         .order_by(Reflection.last_day.desc(), Reflection.first_day.desc()))
+        return [{"first_day": r.first_day, "last_day": r.last_day, "content": r.content, "created_at": r.created_at}
+                for r in rows]
 
 
-@app.post("/reflections/{week}", status_code=201)
-def write_reflection(week: date, user_id: int = Depends(current_user)):
-    """Lifelog's look back at the week starting on `week` (a Monday). Writing it again replaces it."""
-    if week.weekday() != 0:
-        raise HTTPException(422, "Weeks start on a Monday")
+@app.post("/reflections", status_code=201)
+def write_reflection(body: LookBackIn, user_id: int = Depends(current_user)):
+    """Lifelog's look back at first_day to last_day (a week unless they picked other dates, at most 31 days).
+    Writing the same days again replaces it."""
+    first, last = body.first_day, body.last_day
+    if not 0 <= (last - first).days < MAX_LOOK_BACK_DAYS:
+        raise HTTPException(422, f"Pick 1 to {MAX_LOOK_BACK_DAYS} days, the first before the last")
     limiter.check(f"reflect:{user_id}", 10, 60)
-    end = week + timedelta(days=6)
     with Session() as s:
         user = s.get(User, user_id)
-        if week > _today(user):
-            raise HTTPException(422, "That week hasn't started yet")
-        by_day = _messages_by_day(s, user, week, end)
+        if first > _today(user):
+            raise HTTPException(422, "Those days haven't started yet")
+        by_day = _messages_by_day(s, user, first, last)
         entries = {e.day: e for e in s.scalars(
-            select(Entry).where(Entry.user_id == user_id, Entry.day >= week, Entry.day <= end))}
+            select(Entry).where(Entry.user_id == user_id, Entry.day >= first, Entry.day <= last))}
     lines = []
-    for d in (week + timedelta(days=i) for i in range(7)):
+    for d in (first + timedelta(days=i) for i in range((last - first).days + 1)):
         e = entries.get(d)
         said = " ".join(m["text"] for m in by_day.get(d, []) if m["role"] == "user")
-        body = (e.text if e and e.text else said)[:1500]
+        body_text = (e.text if e and e.text else said)[:1500]
         notes = _notes(e) if e else ""
-        if body or notes:
-            lines.append(f"{d:%A %d %B}: {notes} {body}".strip())
+        if body_text or notes:
+            lines.append(f"{d:%A %d %B}: {notes} {body_text}".strip())
     if not lines:
-        raise HTTPException(422, "Nothing in your journal that week yet")
+        raise HTTPException(422, "Nothing in your journal on those days yet")
     with Session.begin() as s:
         _spend_quota(s.get(User, user_id, with_for_update=True))
     try:
-        content = llm.reflect(f"{week:%d %B} to {end:%d %B %Y}", "\n".join(lines))
+        content = llm.reflect(f"{first:%d %B} to {last:%d %B %Y}", "\n".join(lines))
     except llm.Unavailable as e:
         log.exception("reflection failed for user %s", user_id)
         raise HTTPException(502, "Lifelog couldn't write it right now") from e
     with Session.begin() as s:
-        row = s.scalar(select(Reflection).where(Reflection.user_id == user_id, Reflection.week == week))
+        row = s.scalar(select(Reflection).where(Reflection.user_id == user_id, Reflection.first_day == first,
+                                                Reflection.last_day == last))
         if row is None:
-            row = Reflection(user_id=user_id, week=week, content=content)
+            row = Reflection(user_id=user_id, first_day=first, last_day=last, content=content)
             s.add(row)
         row.content, row.created_at = content, now()
-    return {"week": week, "content": content}
+    return {"first_day": first, "last_day": last, "content": content}
 
 
 # --- passcode lock ---
@@ -1069,12 +1104,83 @@ def _profile(s, user: User) -> str:
         if notes:
             lines.append(f"From their journal today: {notes}")
     lines.append("What you remember about them:")
-    for i in interests:
-        facts = "; ".join(f"{f.key}: {f.value}" for f in i.facts)
-        lines.append(f"- {i.name}" + (f" ({facts})" if facts else ""))
+    for kind, heading in (("interest", None), ("person", "People in their life:")):
+        group = [i for i in interests if i.kind == kind]
+        if heading and group:
+            lines.append(heading)
+        for i in group:
+            # Goals, beliefs and preferences are labelled so a wish isn't taken for a done deal, or a view for a fact.
+            facts = "; ".join(f"{f.key}: {f.value}" + (f" ({f.category})" if f.category != "fact" else "")
+                              for f in i.facts)
+            lines.append(f"- {i.name}" + (f" ({facts})" if facts else ""))
     if not interests:
         lines.append("- nothing yet")
     return "\n".join(lines)
+
+
+def _said(quote: str, recent: list[dict]) -> bool:
+    """The quote is the user's own words: in one of their messages, ignoring case, spacing and curly quotes, and long
+    enough to show something on its own (three words or more: "Saad." proves nothing)."""
+    def plain(t: str) -> str:
+        return " ".join(t.lower().translate(str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")).split())
+    words = plain(quote).strip(" .,!?")
+    return len(words.split()) >= 3 and any(words in plain(m["text"]) for m in recent if m["role"] == "user")
+
+
+def _literal_and_theirs(statement: dict, recent: list[dict]) -> bool:
+    """Meant literally (no joke, no what-if) and in the user's own words, not the model's or Lifelog's. Anything less
+    says nothing about anyone. Kept only if its category is also in KEPT; otherwise it just counts a day."""
+    return (statement["serious"] == "yes" and statement["category"] not in ("joke", "hypothetical")
+            and _said(statement["quote"], recent))
+
+
+def _known(s, user_id: int) -> tuple[dict[str, list[str]], dict[str, list[str]], list[str]]:
+    """What the extractor is told is stored already: topics and people with their keys, and the dropped topics."""
+    stored = s.scalars(select(Interest).where(Interest.user_id == user_id)).all()
+    topics = {i.name: [f.key for f in i.facts] for i in stored if i.kind == "interest"}
+    people = {i.name: [f.key for f in i.facts] for i in stored if i.kind == "person"}
+    return topics, people, [i.name for i in stored if i.status == "dropped"]
+
+
+def _remember(s, user_id: int, today: date, statement: dict, recent: list[dict], at: datetime | None = None) -> None:
+    """One labelled statement through the memory standard's rules. `at`: when it was said, if not just now."""
+    at = at or now()
+    if not _literal_and_theirs(statement, recent):
+        return
+    about = statement["about"].strip()
+    person = about.lower() != "user"
+    name = (about if person else statement["topic"].strip().lower())[:100]
+    kept = statement["category"] in KEPT
+    if not name:
+        return
+    interest = s.scalar(select(Interest).where(Interest.user_id == user_id, func.lower(Interest.name) == name.lower()))
+    if interest is None:
+        if not kept:
+            return  # a question or a passing mood doesn't start a new topic
+        interest = Interest(user_id=user_id, name=name, kind="person" if person else "interest", source="chat",
+                            confidence=1.0, first_seen=at)
+        s.add(interest)
+        s.flush()
+    elif interest.status == "dropped":
+        return  # dropped stays dropped
+    # They brought it up: one more day it came up, and a fading topic is back.
+    interest.confidence, interest.status = 1.0, "active"
+    interest.last_mentioned = interest.last_confirmed = at
+    s.execute(insert(Mention).values(interest_id=interest.id, day=today).on_conflict_do_nothing())
+
+    key, value = statement["key"].strip().lower()[:100], statement["value"].strip()
+    if not (kept and key and value):
+        return
+    category = "fact" if statement["category"] == "interest" else statement["category"]
+    current = s.scalar(select(Fact).where(Fact.interest_id == interest.id, Fact.key == key, Fact.category == category,
+                                          Fact.valid_to.is_(None)))
+    if current is not None and current.value.lower() == value.lower():
+        return
+    if current is not None:
+        current.valid_to = at  # replaced, not overwritten: the old value becomes history
+        s.flush()  # one current row per key and category: end the old one before the new one goes in
+    s.add(Fact(interest_id=interest.id, key=key, value=value, category=category, quote=statement["quote"].strip(),
+               learned_at=at))
 
 
 def _record_engagement(s, convo: Conversation) -> None:
@@ -1089,37 +1195,24 @@ def _record_engagement(s, convo: Conversation) -> None:
     e.session_seconds = int((datetime.fromisoformat(t[-1]["at"]) - datetime.fromisoformat(t[0]["at"])).total_seconds())
 
 
+# docs/memory-standard.md: which labels are kept about the person. Temporary things live on in the day's chat and
+# entry; jokes, hypotheticals and questions are never facts about anyone.
+KEPT = {"fact", "interest", "goal", "belief", "preference"}
+
+
 def learn(user_id: int, conversation_id: int, recent: list[dict], needs_title: bool) -> None:
-    """After each exchange: remember interests and facts, queue a follow-up question, and title a new chat."""
+    """After each exchange: label what the user said, keep what the memory standard keeps, queue a follow-up question,
+    and title a new chat."""
     with Session() as s:
-        interests = s.scalars(select(Interest).where(Interest.user_id == user_id)).all()
-        known = {i.name: [f.key for f in i.facts] for i in interests}
-        dropped = [i.name for i in interests if i.status == "dropped"]
-    found = llm.extract(known, dropped, recent, needs_title)
+        found = llm.extract(*_known(s, user_id), recent, needs_title)
 
     with Session.begin() as s:
-        for item in found["interests"]:
-            name = item["name"].strip().lower()[:100]
-            interest = s.scalar(select(Interest).where(Interest.user_id == user_id, Interest.name == name))
-            if interest is not None and interest.status == "dropped":
-                continue  # dropped stays dropped
-            if interest is None:
-                interest = Interest(user_id=user_id, name=name, source="chat", confidence=1.0)
-                s.add(interest)
-                s.flush()
-            # They said it themselves: full confidence, and a fading interest comes back to active.
-            interest.confidence, interest.status = 1.0, "active"
-            interest.last_mentioned = interest.last_confirmed = now()
-            for f in item["facts"]:
-                key = f["key"].strip().lower()[:100]
-                fact = s.scalar(select(Fact).where(Fact.interest_id == interest.id, Fact.key == key))
-                if fact is None:
-                    fact = Fact(interest_id=interest.id, key=key)
-                    s.add(fact)
-                fact.value, fact.learned_at = f["value"].strip(), now()
         user = s.get(User, user_id)
         if user is None:
             return  # account deleted while this was running
+        today = now().astimezone(ZoneInfo(user.timezone)).date()
+        for statement in found["statements"]:
+            _remember(s, user_id, today, statement, recent)
         notify.add_follow_up(s, user, found.get("open_thread", ""), found.get("open_thread_reason", ""))
         convo = s.get(Conversation, conversation_id) if needs_title else None
         if convo is not None and convo.title is None and found.get("title", "").strip():

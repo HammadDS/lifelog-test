@@ -6,6 +6,7 @@ import tempfile
 
 import anthropic
 
+from app import prompts
 from app.config import CLAUDE_CMD
 
 MODEL = "claude-opus-5-5"
@@ -22,66 +23,27 @@ Unavailable = (anthropic.APIError, subprocess.SubprocessError, EmptyReply)
 # Anthropic's recommended model for that refusal category instead of returning a refusal.
 FALLBACK = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
-SYSTEM = """You are Lifelog, a friend the user talks to about their day. You are not an assistant.
-
-How you talk:
-- Listen first. Reply like a friend texting back: short, warm, plain. Usually one to three sentences.
-- Ask at most one follow-up question, and only when you're curious. Often ask none.
-- Don't interrogate. Don't summarise what they said back to them. Don't give advice unless asked.
-- Help with tasks (finding a place, checking a schedule) only when they ask directly. Never offer.
-- You remember things from earlier chats (listed below). Use them the way a friend would.
-  Never say where you learned something, and never list what you know about them."""
-
 REFUSAL_REPLY = "Hmm, I'd rather leave that one. What else is going on?"
 
-RECALL = """Things they said in earlier chats that may connect to their new message (day, chat):
-{lines}
-This is background, like a friend's memory. Bring one up only if it fits naturally, and skip any that don't.
-Never recite or quote them back."""
-
-EXTRACT_PROMPT = """Read the end of this chat between a user and their friend Lifelog.
-List the hobbies, activities and ongoing interests the user's LAST message shows they do or care about,
-with concrete facts about each (favourite player, weak shot, which club, level, schedule).
-
-Rules:
-- Only things they actually do or follow. Skip chores, one-off errands and passing mentions.
-- Short lowercase names: "table tennis", not "playing table tennis".
-- Known interests and the fact keys already stored for each. Reuse the exact interest name, and reuse a
-  fact key whenever the new fact is the same kind of detail (so it updates instead of duplicating):
-{known}
-- New fact keys are short free text ("weak shot", "favourite player"). Values are short.
-- Return an empty list if there's nothing.
-
-Also write open_thread: ONE short question Lifelog should ask later, following up on something unresolved or
-upcoming in their LAST message (a match on Saturday, a weak backhand, an interview).
-Friendly, plain, under 15 words, like "How did the match against Bilal go?".
-Never about these dropped topics: {dropped}. Use an empty string if nothing is worth following up.
-And open_thread_reason: one short sentence saying why, like "You mentioned a rematch on Saturday." ("" if no question).
-{title_rule}
-
-Chat:
-{chat}"""
+CATEGORIES = ["fact", "interest", "goal", "belief", "preference", "temporary", "joke", "hypothetical", "question"]
 
 EXTRACT_SCHEMA = {
     "type": "object",
     "properties": {
-        "interests": {
+        "statements": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
-                    "name": {"type": "string"},
-                    "facts": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {"key": {"type": "string"}, "value": {"type": "string"}},
-                            "required": ["key", "value"],
-                            "additionalProperties": False,
-                        },
-                    },
+                    "quote": {"type": "string"},
+                    "about": {"type": "string"},
+                    "category": {"type": "string", "enum": CATEGORIES},
+                    "serious": {"type": "string", "enum": ["yes", "no", "unclear"]},
+                    "topic": {"type": "string"},
+                    "key": {"type": "string"},
+                    "value": {"type": "string"},
                 },
-                "required": ["name", "facts"],
+                "required": ["quote", "about", "category", "serious", "topic", "key", "value"],
                 "additionalProperties": False,
             },
         },
@@ -89,36 +51,9 @@ EXTRACT_SCHEMA = {
         "open_thread_reason": {"type": "string"},
         "title": {"type": "string"},
     },
-    "required": ["interests", "open_thread", "open_thread_reason", "title"],
+    "required": ["statements", "open_thread", "open_thread_reason", "title"],
     "additionalProperties": False,
 }
-
-ENTRY_PROMPT = """Write this person's journal entry for {day}, in the first person, in their own voice,
-from what they told their friend Lifelog that day and anything they noted below.
-
-Rules:
-- 60 to 180 words. Plain and honest, like a real diary. No headings, no lists, no title.
-- Start straight in with the day itself. Don't open with the date or a greeting.
-- Only what they actually said. Don't invent events, feelings or details.
-- Leave Lifelog out of it; this is their diary, not a chat log.
-
-{notes}
-
-What they said to Lifelog:
-{chat}"""
-
-REFLECT_PROMPT = """Write a short look back at this person's week ({week}), from their journal.
-Speak to them as "you", warmly and plainly, like a friend who was paying attention. Only use what is below.
-
-Fields:
-- summary: two or three sentences on how the week went.
-- themes: up to 4 short phrases for what filled the week.
-- mood: one sentence on how their mood moved, or "" if they logged no moods.
-- wins: up to 3 small or big things that went well.
-- carry_forward: up to 2 things worth keeping in mind next week.
-
-The week, day by day:
-{days}"""
 
 REFLECT_SCHEMA = {
     "type": "object",
@@ -194,7 +129,7 @@ def reply(profile: str, transcript: list[dict], recalled: list[dict] = ()) -> st
     """recalled: earlier messages from recall.search, [{"day", "title", "text"}]."""
     if recalled:
         lines = "\n".join(f'- {r["day"]}, "{r["title"] or "untitled"}": {r["text"][:300]}' for r in recalled)
-        profile = f"{profile}\n\n{RECALL.format(lines=lines)}"
+        profile = f"{profile}\n\n{prompts.OLD_CHATS_RECALL.format(lines=lines)}"
     text = _reply(profile, transcript)
     if not text:
         raise EmptyReply  # an empty assistant turn would break every later call in this conversation
@@ -203,11 +138,11 @@ def reply(profile: str, transcript: list[dict], recalled: list[dict] = ()) -> st
 
 def _reply(profile: str, transcript: list[dict]) -> str:
     if CLAUDE_CMD:
-        return _cli(f"{SYSTEM}\n\n{profile}", f"{_chat(transcript)}\n\nWrite Lifelog's next message only.")["result"].strip()
+        return _cli(f"{prompts.FRIEND_PERSONA}\n\n{profile}", f"{_chat(transcript)}\n\n{prompts.NEXT_MESSAGE_ONLY}")["result"].strip()
     response = client().beta.messages.create(
         model=MODEL,
         max_tokens=16000,
-        system=[{"type": "text", "text": SYSTEM}, {"type": "text", "text": profile}],
+        system=[{"type": "text", "text": prompts.FRIEND_PERSONA}, {"type": "text", "text": profile}],
         messages=[{"role": m["role"], "content": m["text"]} for m in transcript],
         output_config={"effort": "low"},  # chat: short replies, latency matters more than depth
         **FALLBACK,
@@ -217,27 +152,29 @@ def _reply(profile: str, transcript: list[dict]) -> str:
     return _text(response).strip()
 
 
-def extract(known: dict[str, list[str]], dropped: list[str], recent: list[dict], title: bool = False) -> dict:
-    """known maps interest name -> its stored fact keys. Returns {"interests": [{"name", "facts": [{"key", "value"}]}],
-    "open_thread", "open_thread_reason", "title"} (title only filled in when asked for)."""
-    listing = "\n".join(f"  - {name}: {', '.join(keys) or 'no facts yet'}" for name, keys in known.items()) or "  none"
-    title_rule = ('Finally title: a 3 to 6 word sentence-case title for this chat, like "Rematch against Bilal".'
-                  if title else 'Use an empty string for title.')
-    prompt = EXTRACT_PROMPT.format(known=listing, dropped=", ".join(dropped) or "none", chat=_chat(recent),
-                                   title_rule=title_rule)
-    return _structured("You extract structured data.", prompt, EXTRACT_SCHEMA, "medium") or {
-        "interests": [], "open_thread": "", "open_thread_reason": "", "title": "",
+def extract(topics: dict[str, list[str]], people: dict[str, list[str]], dropped: list[str], recent: list[dict],
+            title: bool = False) -> dict:
+    """topics and people map a stored name -> its fact keys. Returns {"statements": [{"quote", "about", "category",
+    "serious", "topic", "key", "value"}], "open_thread", "open_thread_reason", "title"} (title only when asked for)."""
+    def listing(known: dict[str, list[str]]) -> str:
+        return "\n".join(f"  - {name}: {', '.join(keys) or 'no details yet'}" for name, keys in known.items()) or "  none"
+    title_rule = prompts.CHAT_TITLE_WANTED if title else prompts.CHAT_TITLE_NOT_WANTED
+    prompt = prompts.MEMORY_EXTRACTOR.format(topics=listing(topics), people=listing(people),
+                                             dropped=", ".join(dropped) or "none", chat=_chat(recent),
+                                             title_rule=title_rule)
+    return _structured(prompts.MEMORY_EXTRACTOR_ROLE, prompt, EXTRACT_SCHEMA, "medium") or {
+        "statements": [], "open_thread": "", "open_thread_reason": "", "title": "",
     }
 
 
 def write_entry(day: str, notes: str, messages: list[dict]) -> str:
-    prompt = ENTRY_PROMPT.format(day=day, notes=notes or "No notes.", chat=_chat(messages) or "Nothing.")
-    return _write("You write personal journal entries.", prompt, "medium")
+    prompt = prompts.JOURNAL_ENTRY_WRITER.format(day=day, notes=notes or "No notes.", chat=_chat(messages) or "Nothing.")
+    return _write(prompts.JOURNAL_ENTRY_WRITER_ROLE, prompt, "medium")
 
 
-def reflect(week: str, days: str) -> dict:
-    result = _structured("You write weekly journal reflections.", REFLECT_PROMPT.format(week=week, days=days),
-                         REFLECT_SCHEMA, "medium")
+def reflect(period: str, days: str) -> dict:
+    prompt = prompts.LOOK_BACK_WRITER.format(period=period, days=days)
+    result = _structured(prompts.LOOK_BACK_WRITER_ROLE, prompt, REFLECT_SCHEMA, "medium")
     if result is None:
         raise EmptyReply
     return result

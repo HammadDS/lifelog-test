@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: "Notifications" };
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto max-w-3xl px-5 py-8 md:px-8 md:py-12">
       <PageHeader
         title="Notifications"
-        subtitle="Questions Lifelog wants to ask you. Each one has a reason, and there are never more than three a week."
+        subtitle="One question a day, each with a reason, and a look back at your week on Saturdays."
       />
       <Suspense fallback={<MemorySkeleton />}>
         <List />

@@ -15,7 +15,8 @@ from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw
 from sqlalchemy import select
 
-from app.db import (Conversation, Entry, Fact, Interest, Notification, Photo, Reflection, Session, User, now)
+from app.db import (Conversation, Entry, Fact, Interest, Mention, Notification, Photo, Reflection, Session, User,
+                    now)
 from app.main import _record_engagement, erase_user
 from app.security import hash_password
 from demo.check import problems
@@ -115,6 +116,7 @@ def load(data: dict) -> dict:
             s.add(interest)
             s.flush()
             interests[item["name"]] = interest
+            s.add_all(Mention(interest_id=interest.id, day=when.date()) for when in {first, last})
             for key, value in item["facts"].items():
                 s.add(Fact(interest_id=interest.id, key=key, value=value))
 
@@ -162,7 +164,8 @@ def load(data: dict) -> dict:
             counts["notifications"] += 1
 
         for r in data["reflections"]:
-            s.add(Reflection(user_id=user.id, week=anchor - timedelta(weeks=r["weeks_ago"]), content=r["content"]))
+            monday = anchor - timedelta(weeks=r["weeks_ago"])
+            s.add(Reflection(user_id=user.id, first_day=monday, last_day=monday + timedelta(days=6), content=r["content"]))
     first, last = (anchor + timedelta(days=data["days"][i]["offset"]) for i in (0, -1))
     return {"email": email, "name": data["person"]["full_name"], "range": f"{first:%a %d %b} to {last:%a %d %b}", **counts}
 

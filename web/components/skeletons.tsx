@@ -4,7 +4,7 @@ const block = "rounded-[24px] bg-sunken motion-safe:animate-pulse";
 
 export function ChatSkeleton() {
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col gap-3 px-4 pt-24" aria-label="Loading chat">
+    <div className="mx-auto flex h-full w-full max-w-3xl flex-col gap-3 px-5 pt-24" aria-label="Loading chat">
       <div className={`${block} h-12 w-2/3 self-end`} />
       <div className={`${block} h-16 w-3/4`} />
       <div className={`${block} h-10 w-1/2 self-end`} />

@@ -41,8 +41,8 @@ export async function proxy(request: NextRequest) {
     const to = new URL("/signin", request.url);
     if (path !== "/lock") to.searchParams.set("next", path + request.nextUrl.search);
     response = NextResponse.redirect(to);
-  } else if (signedIn && AUTH_PAGES.includes(path)) {
-    response = NextResponse.redirect(new URL("/journal", request.url));
+  } else if (signedIn && (AUTH_PAGES.includes(path) || path === "/")) {
+    response = NextResponse.redirect(new URL("/home", request.url));
   } else {
     request.headers.set("x-lifelog-url", path + request.nextUrl.search); // so a refused token can come back here
     response = NextResponse.next({ request: { headers: request.headers } });
