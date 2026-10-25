@@ -385,7 +385,9 @@ def _say(conversation_id: int | None, text: str, background: BackgroundTasks, us
         _record_engagement(s, convo)
         summary = _summary(convo)
 
-    # recall.remember goes first: a background task that raises skips the ones after it, and remember never raises.
+    # push.reply and recall.remember go first: a background task that raises skips the ones after it, and neither
+    # raises. The push is first so the notification comes before the slower memory work.
+    background.add_task(push.reply, user_id, summary["id"], reply)
     background.add_task(recall.remember, user_id, summary["id"], index, user_msg["at"], text)
     background.add_task(learn, user_id, summary["id"], transcript[-4:], summary["title"] is None)
     return {"conversation": summary, "reply": reply}

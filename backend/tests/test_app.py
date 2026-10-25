@@ -552,7 +552,7 @@ def test_cannot_answer_someone_elses_notification(api, fake_llm):
 # --- push notifications ---
 
 
-def test_push_sends_each_new_question_once_to_signed_in_devices(api, monkeypatch):
+def test_push_sends_each_new_question_once_and_chat_replies_to_signed_in_devices(api, monkeypatch):
     def evening(user):
         local = now().astimezone(ZoneInfo(user.timezone))
         return (local + timedelta(days=2 - local.weekday())).replace(hour=20)
@@ -592,6 +592,11 @@ def test_push_sends_each_new_question_once_to_signed_in_devices(api, monkeypatch
     with Session() as s:  # the browser that went away is forgotten; the signed-out one waits for its next sign-in
         assert sorted(e.rsplit("/", 1)[1] for e in s.scalars(select(PushSubscription.endpoint).where(
             PushSubscription.endpoint.contains(f"/{user_id(api)}/")))) == ["laptop", "phone"]
+
+    say(api, "Back from the gym")  # Lifelog's reply in a chat comes as a notification too
+    chat = api.convo
+    assert sent[2:] == [("phone", {"title": "Lifelog", "body": "Nice. How did it go?", "url": f"/chat/{chat}",
+                                   "tag": f"chat{chat}"})]
 
     question = SimpleNamespace(id=1, question="How's swimming going?", reason="You haven't mentioned it in 15 days.")
     assert push._message(question, locked=True)["body"] == "Lifelog has a question for you."  # nothing from the journal

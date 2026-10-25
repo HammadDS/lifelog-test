@@ -113,20 +113,41 @@ def _deliver_to(user_id: int) -> None:
         if not due:
             return
         locked = s.get(Lock, user_id) is not None
-        messages = [json.dumps(_message(n, locked)) for n in due]
         for n in due:
             n.pushed_at = now()
-        for sub in s.scalars(_live(user_id)).all():
-            for m in messages:
-                if not _send(sub, m):
-                    s.delete(sub)
-                    break
+        _to_devices(s, user_id, [_message(n, locked) for n in due])
+
+
+def reply(user_id: int, conversation_id: int, text: str) -> None:
+    """Lifelog's answer in a chat, as a notification too: it arrives even if they left the app while it was thinking.
+    Never raises (main._say runs it as a background task, and one that raises skips the rest)."""
+    if not config.VAPID_PRIVATE_KEY:
+        return
+    try:
+        with Session.begin() as s:
+            locked = s.get(Lock, user_id) is not None
+            body = "Lifelog sent you a message." if locked else text if len(text) <= 300 else text[:299] + "…"
+            # One notification per chat: a newer reply replaces the older one (and alerts again).
+            _to_devices(s, user_id, [{"title": "Lifelog", "body": body, "url": f"/chat/{conversation_id}",
+                                      "tag": f"chat{conversation_id}"}])
+    except Exception:
+        log.exception("push of a chat reply failed")
 
 
 def _message(n: Notification, locked: bool) -> dict:
     """What the notification says. A journal with a passcode shows none of its words on the lock screen."""
     title, body = ("Lifelog", "Lifelog has a question for you.") if locked else (n.question, n.reason)
     return {"title": title, "body": body, "url": "/notifications", "tag": f"n{n.id}"}
+
+
+def _to_devices(s, user_id: int, messages: list[dict]) -> None:
+    """Sends each message to every signed-in device with notifications on, and forgets devices that have gone."""
+    data = [json.dumps(m) for m in messages]
+    for sub in s.scalars(_live(user_id)).all():
+        for d in data:
+            if not _send(sub, d):
+                s.delete(sub)
+                break
 
 
 def _send(sub: PushSubscription, data: str) -> bool:

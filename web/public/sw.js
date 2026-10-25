@@ -6,7 +6,8 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener("push", (event) => {
   const { title, body, url, tag } = event.data.json();
-  event.waitUntil(self.registration.showNotification(title, { body, tag, icon: "/icon-192.png", data: { url } }));
+  // renotify: a newer reply in the same chat replaces the old notification and still alerts.
+  event.waitUntil(self.registration.showNotification(title, { body, tag, renotify: true, icon: "/icon-192.png", data: { url } }));
 });
 
 // Tapping one brings an open Lifelog window forward and goes to the question, or opens the app there.
