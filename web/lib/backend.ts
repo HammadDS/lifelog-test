@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { PaletteId } from "./palettes";
 import { ACCESS, BACKEND, REFRESH, UNLOCK, clearSession, forwardHeaders, storeTokens, type Tokens } from "./session";
 
 // Server-side only: the browser never sees a token or the backend URL.
@@ -33,6 +34,8 @@ export type Me = {
   name: string | null;
   timezone: string;
   checkins_enabled: boolean;
+  gender: "woman" | "man" | null; // only orders the palettes in Settings
+  palette: PaletteId;
   pin_enabled: boolean;
   created_at: string;
   stats: { conversations: number; messages: number; interests: number };

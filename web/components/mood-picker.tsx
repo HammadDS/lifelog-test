@@ -26,7 +26,7 @@ export default function MoodPicker({ day, value }: { day: string; value: number 
 
   return (
     <div>
-      <div role="radiogroup" aria-label="Mood" className="grid grid-cols-5 gap-1 sm:gap-2">
+      <div role="radiogroup" aria-label="Mood" className="grid grid-cols-5 gap-2">
         {MOODS.map((m) => {
           const selected = current === m.value;
           return (
@@ -35,22 +35,22 @@ export default function MoodPicker({ day, value }: { day: string; value: number 
               role="radio"
               aria-checked={selected}
               onClick={() => pick(m.value)}
-              className="group flex flex-col items-center gap-1.5 rounded-[24px] py-2 transition active:scale-95"
+              className="group flex flex-col items-center gap-1.5"
             >
               <span
-                className={`grid size-12 place-items-center rounded-full transition sm:size-14 ${
-                  selected ? `${m.soft} scale-110 shadow-sm` : "bg-sunken text-ink-faint group-hover:text-ink"
+                className={`grid size-12 place-items-center rounded-full transition-[background-color,color,scale] group-active:scale-90 sm:size-14 ${
+                  selected ? m.soft : "bg-sunken text-ink-faint"
                 }`}
               >
                 <MoodIcon value={m.value} size={28} weight={selected ? "fill" : "regular"} aria-hidden />
               </span>
-              <span className={`text-xs font-medium ${selected ? "text-ink" : "text-ink-faint"}`}>{m.label}</span>
+              <span className={`text-caption ${selected ? "font-semibold text-ink" : "text-ink-faint"}`}>{m.label}</span>
             </button>
           );
         })}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-2 text-footnote text-danger">
           {error}
         </p>
       )}

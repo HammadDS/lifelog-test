@@ -1,6 +1,6 @@
 # Framework for AI to Understand a Person Through Chats
 
-The AI must understand that not everything a person says is a fact about them. A conversation can contain real personal information, interests, preferences, opinions, temporary thoughts, jokes, sarcasm, hypothetical scenarios, roleplay, or complete bakchodi.
+The AI must understand that not everything a person says is a fact about them. A conversation can contain real personal information, interests, preferences, opinions, temporary thoughts, jokes, sarcasm, hypothetical scenarios, roleplay, or pure banter.
 
 The goal is not merely to extract information. It is to understand what the person meant, what the statement tells us about them, how certain that interpretation is, and whether it should be remembered at all.
 
@@ -54,7 +54,7 @@ Example: “I'm exhausted today; just give me the solution.”
 
 AI interpretation: Apply to the current interaction. Do not turn “today” into a permanent personality trait.
 
-G. Jokes, sarcasm and bakchodi
+G. Jokes, sarcasm and banter
 
 Playful exaggeration, banter, memes, irony, trolling, and statements not intended literally.
 
@@ -183,7 +183,7 @@ A practical classification would be:
 
 Do not assume that someone must enjoy every topic they know well. Nor must they be an expert in everything they enjoy.
 
-## 5. Understand bakchodi, sarcasm and playful conversation
+## 5. Understand banter, sarcasm and playful conversation
 
 Humour deserves its own interpretation logic because literal extraction frequently produces bad personal memories.
 

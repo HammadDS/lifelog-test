@@ -1,10 +1,11 @@
 "use client";
 
-import { Camera, CaretLeft, CaretRight, ImageSquare, X } from "@phosphor-icons/react";
-import { motion } from "motion/react";
+import { CaretLeft, CaretRight, ImageSquare, Plus, X } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { addPhoto, deletePhoto } from "@/app/actions";
 import type { Photo } from "@/lib/backend";
+import { EASE_OUT } from "@/lib/motion";
 import { shrink } from "@/lib/resize";
 
 const PER_DAY = 6;
@@ -46,27 +47,19 @@ export default function Photos({ day, initial }: { day: string; initial: Photo[]
 
   const choose = () => picker.current?.click();
 
+  const room = photos.length + uploading < PER_DAY;
+
   return (
     <section
       aria-labelledby={`photos-heading-${day}`}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { e.preventDefault(); setDragging(false); void add(e.dataTransfer.files); }}
-      className={`rounded-[24px] transition ${dragging ? "ring-2 ring-accent ring-offset-4 ring-offset-surface" : ""}`}
+      className={`rounded-[14px] transition ${dragging ? "ring-2 ring-accent ring-offset-4 ring-offset-surface" : ""}`}
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={`photos-heading-${day}`} className="font-display text-xl font-semibold">
-          Photos
-        </h2>
-        {photos.length > 0 && photos.length + uploading < PER_DAY && (
-          <button
-            onClick={choose}
-            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium ring-1 ring-line transition hover:bg-raised"
-          >
-            <Camera size={16} aria-hidden /> Add photos
-          </button>
-        )}
-      </div>
+      <h2 id={`photos-heading-${day}`} className="mb-3 text-title-3">
+        Photos
+      </h2>
       <label htmlFor={`photos-${day}`} className="sr-only">
         Add photos
       </label>
@@ -83,42 +76,56 @@ export default function Photos({ day, initial }: { day: string; initial: Photo[]
       {photos.length === 0 && uploading === 0 ? (
         <button
           onClick={choose}
-          className="mt-4 flex w-full flex-col items-center justify-center gap-2 rounded-[24px] border-2 border-dashed border-line py-10 text-ink-faint transition hover:border-accent/50 hover:text-ink"
+          className="flex w-full flex-col items-center justify-center gap-1 rounded-[24px] border-2 border-dashed border-fill-strong py-8 transition-opacity active:opacity-60"
         >
-          <ImageSquare size={30} aria-hidden />
-          <span className="font-medium">Add a photo from this day</span>
-          <span className="text-sm">or drop one here</span>
+          <ImageSquare size={44} weight="light" className="mb-1 text-ink-faint" aria-hidden />
+          <span className="text-headline text-accent">Add a photo from this day</span>
+          <span className="text-subhead text-ink-faint">or drop one here</span>
         </button>
       ) : (
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        // A Photos-style grid: square thumbnails, 2px apart, the add tile last while there is room.
+        <ul className="grid grid-cols-3 gap-0.5">
           {photos.map((p, i) => (
             <li key={p.id} className="group relative">
-              <button onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-[24px]">
+              <button onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-[6px] transition-opacity active:opacity-70">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private photo, see on-this-day.tsx */}
-                <img src={`/photos/${p.id}`} alt="" loading="lazy" className="aspect-square w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                <img src={`/photos/${p.id}`} alt="" loading="lazy" className="aspect-square w-full object-cover" />
               </button>
               <button
                 aria-label={`Remove photo ${i + 1}`}
                 onClick={() => void remove(p.id)}
-                className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-stone-950/60 text-white backdrop-blur transition focus:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
+                className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/50 text-white backdrop-blur transition focus:opacity-100 active:scale-90 lg:opacity-0 lg:group-hover:opacity-100"
               >
-                <X size={16} weight="bold" />
+                <X size={14} weight="bold" />
               </button>
             </li>
           ))}
           {Array.from({ length: uploading }, (_, i) => (
-            <li key={`uploading-${i}`} aria-label="Uploading photo" className="aspect-square rounded-[24px] bg-sunken motion-safe:animate-pulse" />
+            <li key={`uploading-${i}`} aria-label="Uploading photo" className="aspect-square rounded-[6px] bg-sunken motion-safe:animate-pulse" />
           ))}
+          {room && (
+            <li>
+              <button
+                onClick={choose}
+                aria-label="Add photos"
+                className="grid aspect-square w-full place-items-center rounded-[6px] bg-sunken text-accent transition-opacity active:opacity-60"
+              >
+                <Plus size={28} />
+              </button>
+            </li>
+          )}
         </ul>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-2 text-footnote text-danger">
           {error}
         </p>
       )}
-      {open !== null && photos[open] && (
-        <Lightbox photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
-      )}
+      <AnimatePresence>
+        {open !== null && photos[open] && (
+          <Lightbox photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
+        )}
+      </AnimatePresence>
     </section>
   );
 }
@@ -155,6 +162,8 @@ function Lightbox({
     return () => window.removeEventListener("keydown", onKey);
   }, [index, many, photos.length, onClose, onIndex]);
 
+  // Full screen on black, like Photos. The glass buttons are fixed white-on-grey: the ground is always black here.
+  const glass = "grid size-11 place-items-center rounded-full bg-sys-gray/30 text-white backdrop-blur transition active:scale-90";
   return (
     <motion.div
       role="dialog"
@@ -162,44 +171,37 @@ function Lightbox({
       aria-label={`Photo ${index + 1} of ${photos.length}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE_OUT } }}
       onClick={onClose}
-      className="fixed inset-0 z-30 flex items-center justify-center bg-stone-950/90 p-4 backdrop-blur-sm md:px-20"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black"
     >
       {/* Private photo, so a plain image rather than next/image (see on-this-day.tsx). */}
       <motion.img
         key={photos[index].id}
         src={`/photos/${photos[index].id}`}
         alt=""
-        initial={{ opacity: 0, scale: 0.97 }}
+        initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[88dvh] max-w-full rounded-[24px] object-contain"
+        className="max-h-[100dvh] max-w-full object-contain"
       />
       <button
         ref={closeButton}
         aria-label="Close"
         onClick={onClose}
-        className="absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+        className={`absolute right-4 top-[max(1rem,env(safe-area-inset-top))] ${glass}`}
       >
-        <X size={22} />
+        <X size={20} weight="bold" />
       </button>
       {many && (
         <>
-          <button
-            aria-label="Previous photo"
-            onClick={(e) => { e.stopPropagation(); step(-1); }}
-            className="absolute left-4 grid size-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-          >
-            <CaretLeft size={22} />
+          <button aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); step(-1); }} className={`absolute left-4 ${glass}`}>
+            <CaretLeft size={20} weight="bold" />
           </button>
-          <button
-            aria-label="Next photo"
-            onClick={(e) => { e.stopPropagation(); step(1); }}
-            className="absolute right-4 grid size-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-          >
-            <CaretRight size={22} />
+          <button aria-label="Next photo" onClick={(e) => { e.stopPropagation(); step(1); }} className={`absolute right-4 ${glass}`}>
+            <CaretRight size={20} weight="bold" />
           </button>
-          <p className="absolute bottom-5 rounded-full bg-white/10 px-3 py-1 text-sm text-white">
+          <p className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] text-subhead font-semibold text-white tabular-nums">
             {index + 1} of {photos.length}
           </p>
         </>

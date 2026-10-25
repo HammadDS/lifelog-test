@@ -7,8 +7,8 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function Page({ searchParams }: PageProps<"/signin">) {
   return (
     <>
-      <h1 className="font-display text-3xl font-semibold tracking-tight">Welcome back</h1>
-      <p className="mt-2 text-ink-soft">Sign in to your journal.</p>
+      <h1 className="text-balance text-center text-title-1">Welcome back</h1>
+      <p className="mt-2 text-balance text-center text-subhead text-ink-soft">Sign in to your journal.</p>
       <Suspense fallback={<div className="mt-8 h-80" />}>
         <WithNext searchParams={searchParams} />
       </Suspense>

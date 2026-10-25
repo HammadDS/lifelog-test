@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, ChatCircleText, Check, DotsThree, PencilSimple, Trash, X } from "@phosphor-icons/react";
-import Link from "next/link";
+import { ChatCircleText, Check, DotsThree, PencilSimple, Trash, X } from "@phosphor-icons/react";
+import { motion } from "motion/react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import type { Chat, Message } from "@/lib/backend";
 import { deleteChat, renameChat, send } from "../../../actions";
-import { Composer, type ComposerHandle, Messages, useStickToBottom } from "../parts";
+import { Composer, type ComposerHandle, Messages, NavBar, UNDER_BAR, useStickToBottom } from "../parts";
 
 export default function ChatView({ chat, timezone, now }: { chat: Chat; timezone: string; now: string }) {
   const [messages, setMessages] = useState<Message[]>(chat.transcript);
@@ -41,25 +42,29 @@ export default function ChatView({ chat, timezone, now }: { chat: Chat; timezone
     composer.current?.focus();
   }
 
+  // iMessage: one scroller under a floating nav bar, with the composer pinned to its bottom.
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
+    <div className="relative h-full">
+      <div ref={list} className={`flex h-full flex-col overflow-y-auto overscroll-contain ${UNDER_BAR}`}>
+        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-3 pt-4" aria-live="polite">
+          {chat.started_by === "bot" && (
+            <p className="mx-auto mb-4 inline-flex items-center gap-1.5 text-footnote text-ink-faint">
+              <ChatCircleText size={14} weight="fill" className="text-accent" aria-hidden /> Lifelog started this chat to follow up
+            </p>
+          )}
+          <Messages messages={messages} timezone={timezone} now={now} animateFrom={alreadyThere} typing={sending} />
+        </div>
+        <Composer
+          ref={composer}
+          draft={draft}
+          onDraft={setDraft}
+          onSend={() => void submit()}
+          disabled={sending}
+          placeholder="Reply"
+          error={error}
+        />
+      </div>
       <Header chat={chat} />
-      <div ref={list} className="flex flex-1 flex-col overflow-y-auto px-5 py-4 md:px-8" aria-live="polite">
-        {chat.started_by === "bot" && (
-          <p className="mx-auto mb-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent-soft-ink">
-            <ChatCircleText size={14} weight="fill" aria-hidden /> Lifelog started this chat to follow up
-          </p>
-        )}
-        <Messages messages={messages} timezone={timezone} now={now} animateFrom={alreadyThere} typing={sending} />
-      </div>
-      <div className="px-5 pb-4 md:px-8 md:pb-6">
-        {error && (
-          <p role="alert" className="mb-2 px-2 text-sm text-red-700 dark:text-red-400">
-            {error}
-          </p>
-        )}
-        <Composer ref={composer} draft={draft} onDraft={setDraft} onSend={() => void submit()} disabled={sending} placeholder="Reply" />
-      </div>
     </div>
   );
 }
@@ -83,13 +88,12 @@ function Header({ chat }: { chat: Chat }) {
       if (!result.ok) setError(result.error);
     });
 
+  const row = "flex w-full items-center justify-between gap-3 px-4 py-2.5 text-body transition-colors hover:bg-sunken active:bg-sunken";
+
   return (
-    <header className="relative flex items-center gap-2 border-b border-line px-5 py-3 md:px-8">
-      <Link href="/chat" aria-label="All chats" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-sunken lg:hidden">
-        <ArrowLeft size={18} />
-      </Link>
+    <NavBar title={mode === "rename" ? undefined : (chat.title ?? "New chat")} h1>
       {mode === "rename" ? (
-        <form onSubmit={(e) => { e.preventDefault(); rename(); }} className="flex flex-1 items-center gap-1">
+        <form onSubmit={(e) => { e.preventDefault(); rename(); }} className="flex min-w-0 flex-1 items-center gap-2">
           <label htmlFor={titleId} className="sr-only">
             Chat title
           </label>
@@ -100,56 +104,80 @@ function Header({ chat }: { chat: Chat }) {
             maxLength={80}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setMode("view")}
-            className="min-w-0 flex-1 rounded-full bg-raised px-4 py-2 font-medium ring-1 ring-line outline-none focus:ring-2 focus:ring-accent"
+            enterKeyHint="done"
+            className="min-h-9 min-w-0 flex-1 rounded-full bg-sunken px-4 text-body text-ink"
           />
-          <button type="submit" disabled={pending || !title.trim()} aria-label="Save title" className="grid size-9 place-items-center rounded-full hover:bg-sunken disabled:opacity-40">
+          <button type="submit" disabled={pending || !title.trim()} aria-label="Save title" className="icon-btn">
             <Check size={18} weight="bold" />
           </button>
-          <button type="button" onClick={() => setMode("view")} aria-label="Cancel" className="grid size-9 place-items-center rounded-full hover:bg-sunken">
-            <X size={18} />
+          <button type="button" onClick={() => setMode("view")} aria-label="Cancel" className="icon-btn">
+            <X size={18} weight="bold" />
           </button>
         </form>
       ) : (
-        <h1 className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{chat.title ?? "New chat"}</h1>
-      )}
-      {mode !== "rename" && (
         <button
           onClick={() => setMode(mode === "menu" ? "view" : "menu")}
           aria-label="Chat options"
           aria-expanded={mode === "menu"}
-          className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-sunken"
+          className="icon-btn ml-auto"
         >
-          <DotsThree size={22} weight="bold" />
+          <DotsThree size={20} weight="bold" />
         </button>
       )}
       {mode === "menu" && (
-        <div className="absolute right-4 top-14 z-30 w-48 rounded-[20px] bg-raised p-1.5 shadow-lg ring-1 ring-line md:right-8">
-          <button onClick={() => setMode("rename")} className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-sm hover:bg-sunken">
-            <PencilSimple size={16} aria-hidden /> Rename
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="material absolute right-4 top-full z-30 mt-1 w-56 origin-top-right overflow-hidden rounded-[14px] shadow-float"
+        >
+          <button onClick={() => setMode("rename")} className={row}>
+            Rename <PencilSimple size={18} aria-hidden />
           </button>
-          <button onClick={() => setMode("delete")} className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-sm text-red-700 hover:bg-sunken dark:text-red-400">
-            <Trash size={16} aria-hidden /> Delete chat
+          <button onClick={() => setMode("delete")} className={`${row} border-t-[0.5px] border-line text-danger`}>
+            Delete chat <Trash size={18} aria-hidden />
           </button>
-        </div>
+        </motion.div>
       )}
-      {mode === "delete" && (
-        <div role="alertdialog" aria-label="Delete this chat?" className="absolute right-4 top-14 z-30 w-72 rounded-[20px] bg-raised p-4 shadow-lg ring-1 ring-line md:right-8">
-          <p className="text-sm">Delete this chat? The journal entries it helped write stay.</p>
-          <div className="mt-3 flex gap-2">
-            <button onClick={remove} disabled={pending} className="rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-red-500 dark:text-stone-950">
-              Delete
-            </button>
-            <button onClick={() => setMode("view")} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-sunken">
-              Keep
-            </button>
-          </div>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="absolute left-4 top-full mt-1 text-sm text-red-700 md:left-8 dark:text-red-400">
+      {/* The alert goes to <body> so its scrim covers everything, the sidebar too. */}
+      {mode === "delete" &&
+        createPortal(
+          // The scrim fades its colour, not its opacity: an ancestor's opacity would switch off the panel's blur.
+          <motion.div
+            initial={{ backgroundColor: "rgba(0, 0, 0, 0)" }}
+            animate={{ backgroundColor: "rgba(0, 0, 0, 0.3)" }}
+            className="fixed inset-0 z-30 grid place-items-center p-6"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              role="alertdialog"
+              aria-label="Delete this chat?"
+              className="material w-[17rem] rounded-[24px] p-5 text-center shadow-float"
+            >
+              <p className="text-headline">Delete this chat?</p>
+              <p className="mt-1 text-footnote text-ink-soft">The journal entries it helped write stay.</p>
+              {error && (
+                <p role="alert" className="mt-2 text-footnote text-danger">
+                  {error}
+                </p>
+              )}
+              <div className="mt-4 flex flex-col gap-2">
+                <button onClick={remove} disabled={pending} className="btn btn-danger btn-sm w-full">
+                  Delete
+                </button>
+                <button onClick={() => setMode("view")} autoFocus className="btn btn-gray btn-sm w-full">
+                  Keep
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>,
+          document.body,
+        )}
+      {error && mode !== "delete" && (
+        <p role="alert" className="absolute left-4 top-full mt-1 rounded-full bg-raised px-3 py-1 text-footnote text-danger shadow-float">
           {error}
         </p>
       )}
-    </header>
+    </NavBar>
   );
 }

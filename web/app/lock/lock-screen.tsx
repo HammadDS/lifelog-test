@@ -1,8 +1,9 @@
 "use client";
 
-import { Backspace, LockSimple } from "@phosphor-icons/react";
+import { LockSimple } from "@phosphor-icons/react";
 import { motion, useAnimationControls } from "motion/react";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { SPRING } from "@/lib/motion";
 import { resetPasscode, unlock } from "../actions";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -42,14 +43,12 @@ export default function LockScreen({ next }: { next: string }) {
   };
 
   return (
-    <div className="mt-12 flex w-full flex-col items-center">
-      <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-accent-soft-ink">
-        <LockSimple size={26} weight="fill" aria-hidden />
-      </span>
-      <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">Your journal is locked</h1>
-      <p className="mt-1 text-ink-soft">Enter your passcode.</p>
+    <div className="flex w-full flex-col items-center">
+      <LockSimple size={28} weight="fill" className="text-ink" aria-hidden />
+      <h1 className="mt-4 text-title-3">Your journal is locked</h1>
+      <p className="mt-1 text-subhead text-ink-soft">Enter your passcode.</p>
 
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="mt-8 flex w-full flex-col items-center">
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="mt-6 flex w-full flex-col items-center">
         <label htmlFor="pin" className="sr-only">
           Passcode
         </label>
@@ -65,18 +64,18 @@ export default function LockScreen({ next }: { next: string }) {
           onChange={(e) => { setError(null); setPin(e.target.value.replace(/\D/g, "").slice(0, 8)); }}
           className="peer sr-only"
         />
-        <motion.div animate={shake} className="flex h-6 items-center gap-3 rounded-full px-3 peer-focus-visible:ring-2 peer-focus-visible:ring-accent" aria-hidden>
+        <motion.div animate={shake} className="flex h-7 items-center gap-5 rounded-full px-3 peer-focus-visible:ring-2 peer-focus-visible:ring-accent" aria-hidden>
           {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
-            <span key={i} className={`size-3.5 rounded-full transition ${i < pin.length ? "scale-110 bg-accent" : "bg-sunken ring-1 ring-line"}`} />
+            <span key={i} className={`size-[13px] rounded-full border border-ink transition-colors ${i < pin.length ? "bg-ink" : ""}`} />
           ))}
         </motion.div>
-        <p role="alert" className="mt-3 h-5 text-sm font-medium text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-2 h-5 text-footnote text-danger">
           {error}
         </p>
 
-        <div className="mt-4 grid grid-cols-3 gap-3">
+        <div className="mt-6 grid grid-cols-3 gap-x-6 gap-y-4">
           {KEYS.map((k) => (
-            <Key key={k} onClick={() => press(k)}>
+            <Key key={k} onClick={() => press(k)} letters={LETTERS[k]}>
               {k}
             </Key>
           ))}
@@ -84,7 +83,7 @@ export default function LockScreen({ next }: { next: string }) {
             type="submit"
             onMouseDown={keepFocus}
             disabled={pin.length < 4 || pending}
-            className="grid size-18 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-ink transition active:scale-95 disabled:opacity-30"
+            className="grid size-19 place-items-center rounded-full bg-accent text-headline text-accent-ink transition-opacity active:opacity-80 disabled:opacity-30"
           >
             {pending ? "..." : "Unlock"}
           </button>
@@ -94,51 +93,55 @@ export default function LockScreen({ next }: { next: string }) {
             aria-label="Delete last digit"
             onMouseDown={keepFocus}
             onClick={() => setPin((p) => p.slice(0, -1))}
-            className="grid size-18 place-items-center rounded-full text-ink-soft transition hover:bg-sunken active:scale-95"
+            className="btn btn-plain size-19 place-self-center"
           >
-            <Backspace size={24} />
+            Delete
           </button>
         </div>
       </form>
 
-      <div className="mt-10 text-center">
+      <div className="mt-8 flex w-full justify-center">
         {forgot ? (
-          <form
+          <motion.form
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING}
             onSubmit={(e) => {
               e.preventDefault();
               start(async () => { const r = await resetPasscode(password, next); if (!r.ok) setForgotError(r.error); });
             }}
-            className="w-72 rounded-[24px] bg-sunken p-5 text-left"
+            className="card w-full max-w-xs p-5"
           >
-            <label htmlFor="account-password" className="text-sm font-medium">
+            <label htmlFor="account-password" className="text-headline">
               Your account password
             </label>
-            <p className="mt-1 text-sm text-ink-soft">It removes the passcode. You can set a new one in Settings.</p>
+            <p className="mt-1 text-footnote text-ink-soft">It removes the passcode. You can set a new one in Settings.</p>
             <input
               id="account-password"
               type="password"
               autoComplete="current-password"
               value={password}
               maxLength={128}
+              enterKeyHint="done"
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-3 w-full rounded-full bg-raised px-4 py-2.5 ring-1 ring-line outline-none focus:ring-2 focus:ring-accent"
+              className="field mt-3 transition-shadow focus:ring-2 focus:ring-accent"
             />
             {forgotError && (
-              <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
+              <p role="alert" className="mt-2 text-footnote text-danger">
                 {forgotError}
               </p>
             )}
-            <div className="mt-4 flex gap-2">
-              <button type="submit" disabled={!password || pending} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50">
+            <div className="mt-4 flex flex-col gap-1">
+              <button type="submit" disabled={!password || pending} className="btn btn-filled btn-sm">
                 Remove passcode
               </button>
-              <button type="button" onClick={() => setForgot(false)} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-raised">
+              <button type="button" onClick={() => setForgot(false)} className="btn btn-plain btn-sm">
                 Cancel
               </button>
             </div>
-          </form>
+          </motion.form>
         ) : (
-          <button onClick={() => setForgot(true)} className="text-sm font-medium text-ink-faint underline-offset-4 hover:text-ink hover:underline">
+          <button onClick={() => setForgot(true)} className="btn btn-plain btn-sm">
             Forgot your passcode?
           </button>
         )}
@@ -150,15 +153,22 @@ export default function LockScreen({ next }: { next: string }) {
 // Keypad taps leave focus in the passcode field, so you can mix tapping and typing.
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
-function Key({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+// The letters under each digit, as on the iPhone keypad. Decoration only: screen readers hear the digit.
+const LETTERS: Record<string, string> = { "2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO", "7": "PQRS", "8": "TUV", "9": "WXYZ" };
+
+function Key({ onClick, letters, children }: { onClick: () => void; letters?: string; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onMouseDown={keepFocus}
       onClick={onClick}
-      className="grid size-18 place-items-center rounded-full bg-raised font-display text-2xl font-medium ring-1 ring-line transition hover:bg-sunken active:scale-95"
+      className="flex size-19 flex-col items-center justify-center rounded-full bg-sunken transition-colors duration-300 active:bg-fill-strong active:duration-0"
     >
-      {children}
+      <span className="text-title-1 font-normal leading-none">{children}</span>
+      {/* Always there, so 1 and 0 sit on the same line as the digits with letters. */}
+      <span aria-hidden className={`mt-0.5 text-caption-2 font-semibold tracking-widest ${letters ? "" : "invisible"}`}>
+        {letters ?? "-"}
+      </span>
     </button>
   );
 }

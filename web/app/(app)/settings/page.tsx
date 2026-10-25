@@ -9,16 +9,22 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-2xl px-5 py-8 md:px-8 md:py-12">
+    <main>
       <PageHeader title="Settings" />
-      <Suspense fallback={<FormSkeleton />}>
-        <SettingsData />
-      </Suspense>
+      <div className="page pb-8">
+        <Suspense fallback={<FormSkeleton />}>
+          <SettingsData />
+        </Suspense>
+      </div>
     </main>
   );
 }
 
 async function SettingsData() {
-  const [me, devices] = await Promise.all([read<Me>("/me"), read<Device[]>("/auth/sessions")]);
-  return <Settings me={me} devices={devices ?? []} />;
+  const [me, devices, push] = await Promise.all([
+    read<Me>("/me"),
+    read<Device[]>("/auth/sessions"),
+    read<{ key: string | null }>("/push/key"),
+  ]);
+  return <Settings me={me} devices={devices ?? []} pushKey={push?.key ?? null} />;
 }

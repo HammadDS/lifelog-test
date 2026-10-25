@@ -21,43 +21,49 @@ export default function Nav({ badge }: { badge: React.ReactNode }) {
   return <NavShell path={usePathname()} badge={badge} />;
 }
 
-// One nav element: a bottom tab bar on phones, a sidebar from lg up.
-// Z-index scale: 20 nav, 30 dialogs.
+// One nav element: a floating glass tab bar on phones (iOS 26), an inset glass sidebar from lg up (iPadOS).
+// An open chat fills the phone screen, like Messages, so the tab bar steps aside there.
+// Z-index scale: 10 page nav bars, 20 nav, 30 dialogs.
 export function NavShell({ path, badge }: { path: string | null; badge: React.ReactNode }) {
+  const inChat = path !== null && path.startsWith("/chat/");
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:sticky lg:top-0 lg:h-[100dvh] lg:border-r lg:border-t-0 lg:bg-surface lg:p-5 lg:backdrop-blur-none"
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] lg:sticky lg:top-0 lg:h-[100dvh] lg:p-3 ${
+        inChat ? "max-lg:hidden" : ""
+      }`}
     >
-      <Link href="/" className="mb-10 hidden px-2 pt-1 lg:inline-flex">
-        <Logo />
-      </Link>
-      <ul className="grid grid-cols-5 lg:flex lg:flex-col lg:gap-1">
-        {ITEMS.map(({ href, label, Icon, ...item }) => {
-          const short = "short" in item ? item.short : label;
-          const active = path !== null && (path === href || path.startsWith(`${href}/`));
-          return (
-            <li key={href} className={"wide" in item ? "hidden lg:block" : undefined}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors lg:flex-row lg:gap-3 lg:rounded-full lg:px-4 lg:text-[15px] ${
-                  active
-                    ? "text-accent lg:bg-accent-soft lg:text-accent-soft-ink"
-                    : "text-ink-faint hover:text-ink lg:hover:bg-sunken"
-                }`}
-              >
-                <span className="relative">
-                  <Icon size={24} weight={active ? "fill" : "regular"} />
-                  {href === "/notifications" && badge}
-                </span>
-                <span className="lg:hidden">{short}</span>
-                <span className="hidden lg:inline">{label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="material pointer-events-auto mx-auto max-w-md rounded-full shadow-float lg:flex lg:h-full lg:max-w-none lg:flex-col lg:rounded-[24px] lg:p-3">
+        <Link href="/" className="mb-5 hidden px-2 pt-2 lg:inline-flex">
+          <Logo />
+        </Link>
+        <ul className="grid grid-cols-5 p-1 lg:flex lg:flex-col lg:gap-0.5 lg:p-0">
+          {ITEMS.map(({ href, label, Icon, ...item }) => {
+            const short = "short" in item ? item.short : label;
+            const active = path !== null && (path === href || path.startsWith(`${href}/`));
+            return (
+              <li key={href} className={"wide" in item ? "hidden lg:block" : undefined}>
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-caption-2 font-medium transition active:scale-[0.97] lg:flex-row lg:gap-3 lg:px-3 lg:py-2 lg:text-body lg:font-normal ${
+                    active
+                      ? "bg-sunken text-accent lg:bg-accent lg:text-accent-ink"
+                      : "text-ink hover:bg-sunken"
+                  }`}
+                >
+                  <span className="relative">
+                    <Icon size={24} weight={active ? "fill" : "regular"} />
+                    {href === "/notifications" && badge}
+                  </span>
+                  <span className="lg:hidden">{short}</span>
+                  <span className="hidden lg:inline">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 }

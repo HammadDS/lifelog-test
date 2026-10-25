@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Nav, { NavShell } from "@/components/nav";
+import PaletteSync from "@/components/palette-sync";
+import PushSync from "@/components/push-sync";
 import UnreadBadge from "@/components/unread-badge";
 import VerifyBanner from "@/components/verify-banner";
 import { read, type Me } from "@/lib/backend";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="min-h-[100dvh] lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="min-h-[100dvh] lg:grid lg:grid-cols-[17rem_1fr]">
       {/* The plain nav is in the static shell; the highlighted one streams in with the path. */}
       <Suspense fallback={<NavShell path={null} badge={null} />}>
         <Nav
@@ -17,10 +19,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           }
         />
       </Suspense>
-      {/* Room for the phone tab bar; the chat screens size themselves to the same height. */}
-      <div className="min-w-0 pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0">
+      {/* Room under the floating phone tab bar. A full-screen view (the chat, marked data-fullscreen) sizes itself. */}
+      <div className="min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] has-[[data-fullscreen]]:pb-0 lg:pb-0">
         <Suspense fallback={null}>
-          <Unverified />
+          <FromAccount />
         </Suspense>
         {children}
       </div>
@@ -28,7 +30,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   );
 }
 
-async function Unverified() {
+async function FromAccount() {
   const me = await read<Me>("/me");
-  return me && !me.email_verified ? <VerifyBanner email={me.email} /> : null;
+  if (!me) return null;
+  return (
+    <>
+      <PaletteSync palette={me.palette} />
+      <PushSync />
+      {!me.email_verified && <VerifyBanner email={me.email} />}
+    </>
+  );
 }

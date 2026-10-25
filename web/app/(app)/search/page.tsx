@@ -1,4 +1,4 @@
-import { Camera, MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import { Camera, CaretRight, MagnifyingGlass } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -16,11 +16,13 @@ const SOURCE = { entry: "Entry", prompt: "Prompt", chat: "Chat" } as const;
 
 export default function Page({ searchParams }: PageProps<"/search">) {
   return (
-    <main className="mx-auto max-w-4xl px-5 py-8 md:px-8 md:py-12">
+    <main>
       <PageHeader title="Search" subtitle="Every entry, prompt answer and chat. Narrow it down by tag or mood." />
-      <Suspense fallback={<MemorySkeleton />}>
-        <SearchView searchParams={searchParams} />
-      </Suspense>
+      <div className="page pb-8">
+        <Suspense fallback={<MemorySkeleton />}>
+          <SearchView searchParams={searchParams} />
+        </Suspense>
+      </div>
     </main>
   );
 }
@@ -52,60 +54,47 @@ async function SearchView({ searchParams }: { searchParams: Promise<Record<strin
 
   return (
     <>
-      <form action="/search" role="search" className="flex items-center gap-2 rounded-[28px] bg-raised p-2 ring-1 ring-line focus-within:ring-accent/60">
-        <MagnifyingGlass size={20} className="ml-3 shrink-0 text-ink-faint" aria-hidden />
-        <label htmlFor="q" className="sr-only">
-          Search your journal
+      {/* The iOS search field: a grey capsule under the large title. Enter (or Search) submits the GET form. */}
+      <form action="/search" role="search" className="flex items-center gap-1">
+        <label className="search-field flex-1 focus-within:ring-2 focus-within:ring-accent/40">
+          <MagnifyingGlass size={17} className="shrink-0" aria-hidden />
+          <span className="sr-only">Search your journal</span>
+          <input
+            id="q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            maxLength={100}
+            placeholder="A person, a place, a feeling"
+            enterKeyHint="search"
+            className="min-w-0 flex-1 bg-transparent py-1.5 text-body text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
+          />
         </label>
-        <input
-          id="q"
-          name="q"
-          type="search"
-          defaultValue={q}
-          maxLength={100}
-          placeholder="A person, a place, a feeling"
-          className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-ink-faint focus-visible:outline-none"
-        />
         {tag && <input type="hidden" name="tag" value={tag} />}
         {moodValue && <input type="hidden" name="mood" value={moodValue} />}
-        <button className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink transition active:scale-[0.98]">
-          Search
-        </button>
+        <button className="btn btn-plain">Search</button>
       </form>
 
-      <div className="mt-6 space-y-4">
-        <div className="flex flex-wrap items-center gap-2" aria-label="Filter by mood">
+      {/* Filter chips: one scrolling line each on a phone, wrapped on wider screens. */}
+      <div className="mt-4 space-y-2">
+        <div role="group" className={chipRow} aria-label="Filter by mood">
           {MOODS.map((m) => {
             const on = moodValue === m.value;
             return (
-              <Link
-                key={m.value}
-                href={toggle("mood", String(m.value))}
-                aria-pressed={on}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                  on ? `${m.soft} ring-1 ring-current/30` : "bg-sunken text-ink-soft hover:text-ink"
-                }`}
-              >
+              <Link key={m.value} href={toggle("mood", String(m.value))} aria-pressed={on} className={`${chip} ${on ? chipOn : chipOff}`}>
                 <MoodIcon value={m.value} size={16} weight={on ? "fill" : "regular"} aria-hidden /> {m.label}
               </Link>
             );
           })}
         </div>
         {tags && tags.length > 0 && (
-          <div className="flex flex-wrap gap-2" aria-label="Filter by tag">
+          <div role="group" className={chipRow} aria-label="Filter by tag">
             {tags.map((t) => {
               const on = tag === t.tag;
               return (
-                <Link
-                  key={t.tag}
-                  href={toggle("tag", t.tag)}
-                  aria-pressed={on}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                    on ? `${hue(t.tag).chip} ring-1 ring-current/30` : "bg-sunken text-ink-soft hover:text-ink"
-                  }`}
-                >
+                <Link key={t.tag} href={toggle("tag", t.tag)} aria-pressed={on} className={`${chip} ${on ? chipOn : chipOff}`}>
                   {t.tag}
-                  <span className="ml-1.5 opacity-60">{t.days}</span>
+                  <span className="tabular-nums opacity-60">{t.days}</span>
                 </Link>
               );
             })}
@@ -113,61 +102,64 @@ async function SearchView({ searchParams }: { searchParams: Promise<Record<strin
         )}
       </div>
 
-      <div className="mt-10">
+      <div className="mt-8">
         {!searching ? (
-          <p className="max-w-[55ch] text-ink-soft">
+          <p className="px-4 text-subhead text-ink-soft">
             Type a word, or pick a tag or a mood. Try the name of a friend, or a place you keep going back to.
           </p>
         ) : found === null || found.results.length === 0 ? (
-          <div className="max-w-lg rounded-[24px] bg-sunken p-6">
-            <p className="font-display text-xl font-semibold">Nothing found</p>
-            <p className="mt-1 text-ink-soft">
+          <div className="mx-auto flex max-w-sm flex-col items-center py-10 text-center">
+            <MagnifyingGlass size={44} weight="light" className="text-ink-faint" aria-hidden />
+            <p className="mt-4 text-title-3">Nothing found</p>
+            <p className="mt-1 text-subhead text-ink-soft">
               {q.length === 1 ? "Search for at least two letters." : "No day matches that. Try another word, or remove a filter."}
             </p>
           </div>
         ) : (
           <>
-            <p className="mb-4 text-sm text-ink-faint">
+            <p className="section-label">
               {found.total} {found.total === 1 ? "day" : "days"}
               {found.total > found.results.length ? `, showing the latest ${found.results.length}` : ""}
             </p>
-            <ol className="space-y-3">
+            <ol className="grouped">
               {found.results.map((r) => {
                 const feeling = moodOf(r.mood);
                 return (
                   <li key={r.day}>
-                    <Link
-                      href={`/journal/${r.day}`}
-                      className="block rounded-[24px] bg-raised p-5 ring-1 ring-line transition hover:ring-accent/50"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-display text-lg font-semibold">{dayWithYear(r.day)}</span>
-                        {feeling && (
-                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${feeling.soft}`}>
-                            <MoodIcon value={feeling.value} size={14} weight="fill" aria-hidden /> {feeling.label}
-                          </span>
-                        )}
-                        {r.photos > 0 && (
-                          <span className="inline-flex items-center gap-1 text-xs text-ink-faint">
-                            <Camera size={14} aria-hidden /> {r.photos}
-                          </span>
-                        )}
-                        {r.activities.map((a) => (
-                          <span key={a} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${hue(a).chip}`}>
-                            {a}
-                          </span>
-                        ))}
-                      </div>
-                      <ul className="mt-3 space-y-2">
-                        {r.snippets.map((s, i) => (
-                          <li key={i} className="flex gap-3 text-[15px] leading-relaxed">
-                            <span className="mt-0.5 w-14 shrink-0 text-xs font-medium uppercase text-ink-faint">{SOURCE[s.source]}</span>
-                            <span className="text-ink-soft">
-                              <Highlight text={s.text} q={q} />
+                    <Link href={`/journal/${r.day}`} className="row pressable items-start py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-headline">{dayWithYear(r.day)}</span>
+                          {feeling && (
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ${feeling.soft}`}>
+                              <MoodIcon value={feeling.value} size={13} weight="fill" aria-hidden /> {feeling.label}
                             </span>
-                          </li>
-                        ))}
-                      </ul>
+                          )}
+                          {r.photos > 0 && (
+                            <span className="inline-flex items-center gap-1 text-footnote text-ink-faint tabular-nums">
+                              <Camera size={14} aria-hidden /> {r.photos}
+                            </span>
+                          )}
+                        </div>
+                        <ul className="mt-1 space-y-1">
+                          {r.snippets.map((s, i) => (
+                            <li key={i} className="text-subhead text-ink-soft">
+                              <span className="mr-1.5 text-footnote font-semibold uppercase text-ink-faint">{SOURCE[s.source]}</span>
+                              <Highlight text={s.text} q={q} />
+                            </li>
+                          ))}
+                        </ul>
+                        {r.activities.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {r.activities.map((a) => (
+                              <span key={a} className={`rounded-full px-2 py-0.5 text-caption font-medium ${hue(a).chip}`}>
+                                {a}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <CaretRight size={14} weight="bold" className="mt-1 shrink-0 text-ink-faint" aria-hidden />
                     </Link>
                   </li>
                 );
@@ -179,6 +171,12 @@ async function SearchView({ searchParams }: { searchParams: Promise<Record<strin
     </>
   );
 }
+
+const chipRow =
+  "-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden";
+const chip = "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-subhead transition-colors";
+const chipOn = "bg-accent text-accent-ink";
+const chipOff = "bg-sunken text-ink active:bg-fill-strong";
 
 function Highlight({ text, q }: { text: string; q: string }) {
   if (q.length < 2) return <>{text}</>;

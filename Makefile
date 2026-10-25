@@ -21,6 +21,9 @@ WEB_PORT   ?= 3000
 CLAUDE_CMD ?= npx -y @anthropic-ai/claude-code
 # Dev-only signing key, stable across restarts. Production sets its own (config.py refuses to start without one).
 export JWT_SECRET ?= dev-only-lifelog-signing-key-not-for-production-0001
+# Dev-only push notification keys (backend/app/push.py); production makes its own with: python -m app.push keys
+export VAPID_PUBLIC_KEY ?= BHagGgzeukYq1HXxBwXU03J9-uz5unrCNp3uQ_eCCP1hcbPVmSEQqYuHXjmwpo7jmaNyeCTCLcPIQ2JsDxGoavQ
+export VAPID_PRIVATE_KEY ?= 5MDi5Y5WFlfpoMScfCTEv183wmMjD5UJhGjeTvWkJu0
 RUN = .run
 SEED = cd backend && uv run python -m demo.seed && uv run python -m app.recall backfill
 

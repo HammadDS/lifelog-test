@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Lightbulb } from "@phosphor-icons/react";
+import { Bell, CaretRight, Lightbulb } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import MoodIcon from "@/components/mood-icon";
 import type { Message } from "@/lib/backend";
 import { mood } from "@/lib/moods";
 import { saveSettings, send } from "../../actions";
-import { Composer, type ComposerHandle, Messages, useStickToBottom } from "./parts";
+import { Composer, type ComposerHandle, Messages, NavBar, UNDER_BAR, useStickToBottom } from "./parts";
 
 const STARTERS = ["Today was long", "Something good happened", "I tried something new", "Can I vent for a minute?"];
 
@@ -59,82 +59,81 @@ export default function NewChat(props: Props) {
 
   const feeling = mood(todayMood);
 
+  // Same chrome as an open chat. The greeting sits at the top of the thread, like the contact card in Messages.
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
-      <header className="flex items-start justify-between gap-4 px-5 pb-2 pt-6 md:px-8 lg:pt-8">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
-            {greeting}
-            {name ? `, ${name}` : ""}
-          </h1>
-          <p className="text-sm text-ink-faint">A new chat. Lifelog is listening.</p>
-        </div>
-        <Link
-          href={`/journal/${today}`}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition active:scale-[0.98] ${
-            feeling?.soft ?? "bg-sunken text-ink-soft hover:text-ink"
-          }`}
-        >
-          {feeling && <MoodIcon value={feeling.value} size={18} weight="fill" aria-hidden />}
-          {feeling ? `Feeling ${feeling.label.toLowerCase()}` : "Log today's mood"}
-        </Link>
-      </header>
-
-      <div ref={list} className="flex flex-1 flex-col overflow-y-auto px-5 py-4 md:px-8" aria-live="polite">
-        {pending.length ? (
-          <Messages messages={pending} timezone={timezone} now={now} animateFrom={0} typing />
-        ) : (
-          <div className="m-auto max-w-md py-8 text-center">
-            <p className="font-display text-3xl font-semibold tracking-tight">What&apos;s been going on?</p>
-            <p className="mt-3 leading-relaxed text-ink-soft">
-              Tell Lifelog about your day. It listens, asks one good question, and remembers what matters to you.
-            </p>
-            {unread > 0 && (
-              <Link
-                href="/notifications"
-                className="mx-auto mt-6 flex max-w-sm items-center gap-3 rounded-[24px] bg-raised p-4 text-left ring-1 ring-line transition hover:ring-accent/60"
-              >
-                <Bell size={20} weight="fill" className="shrink-0 text-accent" aria-hidden />
-                <span className="text-sm">
-                  <span className="font-semibold">Lifelog asked you {unread === 1 ? "something" : `${unread} things`}.</span>{" "}
-                  <span className="text-ink-soft">Answer when you like.</span>
-                </span>
-              </Link>
-            )}
-            <button
-              onClick={() => { setDraft(todayPrompt); composer.current?.focus(); }}
-              className="mx-auto mt-4 flex max-w-sm items-start gap-3 rounded-[24px] bg-accent-soft p-4 text-left text-accent-soft-ink transition active:scale-[0.99]"
+    <div className="relative h-full">
+      <div ref={list} className={`flex h-full flex-col overflow-y-auto overscroll-contain ${UNDER_BAR}`}>
+        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-3">
+          <header className="flex flex-col items-center pt-6 text-center">
+            <h1 className="text-headline">
+              {greeting}
+              {name ? `, ${name}` : ""}
+            </h1>
+            <p className="text-subhead text-ink-faint">A new chat. Lifelog is listening.</p>
+            <Link
+              href={`/journal/${today}`}
+              className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-subhead transition active:scale-[0.97] ${
+                feeling?.soft ?? "bg-sunken text-ink-soft"
+              }`}
             >
-              <Lightbulb size={20} weight="fill" className="mt-0.5 shrink-0" aria-hidden />
-              <span>
-                <span className="block text-xs font-medium">Today&apos;s prompt</span>
-                <span className="font-display text-lg font-medium leading-snug">{todayPrompt}</span>
-              </span>
-            </button>
-            <ul className="mt-4 flex flex-wrap justify-center gap-2">
-              {STARTERS.map((text) => (
-                <li key={text}>
-                  <button
-                    onClick={() => { setDraft(text); composer.current?.focus(); }}
-                    className="rounded-full bg-raised px-4 py-2 text-sm font-medium text-ink ring-1 ring-line transition hover:ring-accent/60 active:scale-[0.98]"
-                  >
-                    {text}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+              {feeling && <MoodIcon value={feeling.value} size={18} weight="fill" aria-hidden />}
+              {feeling ? `Feeling ${feeling.label.toLowerCase()}` : "Log today's mood"}
+            </Link>
+          </header>
 
-      <div className="px-5 pb-4 md:px-8 md:pb-6">
-        {error && (
-          <p role="alert" className="mb-2 px-2 text-sm text-red-700 dark:text-red-400">
-            {error}
-          </p>
-        )}
-        <Composer ref={composer} draft={draft} onDraft={setDraft} onSend={() => void submit()} disabled={pending.length > 0} />
+          <div className="flex flex-1 flex-col" aria-live="polite">
+            {pending.length ? (
+              <Messages messages={pending} timezone={timezone} now={now} animateFrom={0} typing />
+            ) : (
+              <div className="m-auto w-full max-w-md py-8 text-center">
+                <p className="text-title-1">What&apos;s been going on?</p>
+                <p className="mt-2 text-subhead leading-relaxed text-ink-soft">
+                  Tell Lifelog about your day. It listens, asks one good question, and remembers what matters to you.
+                </p>
+                {unread > 0 && (
+                  <Link
+                    href="/notifications"
+                    className="mt-6 flex items-center gap-3 rounded-[20px] bg-sunken px-4 py-3 text-left transition-colors active:bg-fill-strong"
+                  >
+                    <span className="icon-tile bg-sys-red">
+                      <Bell size={18} weight="fill" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1 text-subhead">
+                      <span className="font-semibold">Lifelog asked you {unread === 1 ? "something" : `${unread} things`}.</span>{" "}
+                      <span className="text-ink-soft">Answer when you like.</span>
+                    </span>
+                    <CaretRight size={14} weight="bold" className="shrink-0 text-ink-faint" aria-hidden />
+                  </Link>
+                )}
+                <button
+                  onClick={() => { setDraft(todayPrompt); composer.current?.focus(); }}
+                  className="mt-3 flex w-full items-start gap-3 rounded-[20px] bg-accent-soft p-4 text-left text-accent-soft-ink transition active:scale-[0.99]"
+                >
+                  <Lightbulb size={20} weight="fill" className="mt-0.5 shrink-0" aria-hidden />
+                  <span>
+                    <span className="block text-footnote">Today&apos;s prompt</span>
+                    <span className="mt-0.5 block text-headline">{todayPrompt}</span>
+                  </span>
+                </button>
+                <ul className="mt-4 flex flex-wrap justify-center gap-2">
+                  {STARTERS.map((text) => (
+                    <li key={text}>
+                      <button
+                        onClick={() => { setDraft(text); composer.current?.focus(); }}
+                        className="rounded-full bg-sunken px-3 py-1.5 text-subhead text-ink transition-colors active:bg-fill-strong"
+                      >
+                        {text}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+        <Composer ref={composer} draft={draft} onDraft={setDraft} onSend={() => void submit()} disabled={pending.length > 0} error={error} />
       </div>
+      <NavBar title="New chat" />
     </div>
   );
 }

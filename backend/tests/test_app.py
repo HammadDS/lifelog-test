@@ -14,8 +14,9 @@ import pytest
 from PIL import Image
 from sqlalchemy import delete, select
 
-from app import llm, main, notify, recall, voice
-from app.db import Conversation, Engagement, Interest, Lock, Notification, Recollection, Session, User, now
+from app import config, llm, main, notify, push, recall, voice
+from app.db import (Conversation, Engagement, Interest, Lock, Notification, PushSubscription, Recollection, Session,
+                    User, now)
 from app.security import read_access_token
 from conftest import PASSWORD, say, statement, stranger, user_id
 
@@ -240,6 +241,21 @@ def test_profile_prompt_uses_name_and_local_time(api, fake_llm):
     say(api, "hi")
     assert "Their name is Sam." in fake_llm["profiles"][-1]
     assert "where they are" in fake_llm["profiles"][-1]
+
+
+def test_gender_and_colour_palette(api):
+    me = api.get("/me").json()
+    assert (me["gender"], me["palette"]) == (None, "ember")  # Lifelog's own colours until they pick
+    me = api.patch("/me", json={"gender": "woman", "palette": "rose"}).json()
+    assert (me["gender"], me["palette"]) == ("woman", "rose")
+    me = api.patch("/me", json={"gender": ""}).json()  # not saying is a choice too
+    assert (me["gender"], me["palette"]) == (None, "rose")  # a partial update leaves the rest alone
+
+
+@pytest.mark.parametrize("body", [{"palette": "pink"}, {"palette": ""}, {"gender": "other"}],
+                         ids=["unknown-palette", "empty-palette", "unknown-gender"])
+def test_unknown_gender_or_palette_is_refused(api, body):
+    assert api.patch("/me", json=body).status_code == 422
 
 
 def test_export_has_everything(api, fake_llm):
@@ -485,7 +501,10 @@ def test_one_question_a_day_and_quiet_hello(api, fake_llm):
 
 
 def test_evening_check_in_only_when_nothing_written_today(api, fake_llm, monkeypatch):
-    monkeypatch.setattr(notify, "_clock", lambda user: now().astimezone(ZoneInfo(user.timezone)).replace(hour=20))
+    def evening(user):  # this week's Wednesday, so a Saturday look back can't join in
+        local = now().astimezone(ZoneInfo(user.timezone))
+        return (local + timedelta(days=2 - local.weekday())).replace(hour=20)
+    monkeypatch.setattr(notify, "_clock", evening)
     [check_in] = api.get("/notifications").json()
     assert (check_in["kind"], check_in["question"]) == ("check_in", "How was today?")
     assert len(api.get("/notifications").json()) == 1
@@ -501,7 +520,8 @@ def test_evening_check_in_only_when_nothing_written_today(api, fake_llm, monkeyp
 def test_saturday_brings_a_look_back_at_the_week(api, fake_llm, monkeypatch):
     def saturday(user):
         local = now().astimezone(ZoneInfo(user.timezone))
-        return local + timedelta(days=5 - local.weekday())  # this week's, so today's chat is in it
+        # this week's, so today's chat is in it; noon, before the evening check-in can show
+        return (local + timedelta(days=5 - local.weekday())).replace(hour=12)
     monkeypatch.setattr(notify, "_clock", saturday)
     assert api.get("/notifications").json() == []  # nothing written this week: nothing to look back on
 
@@ -527,6 +547,59 @@ def test_cannot_answer_someone_elses_notification(api, fake_llm):
     deliver_now(api)
     [n] = api.get("/notifications").json()
     assert api.post(f"/notifications/{n['id']}/answer", headers=stranger(api)).status_code == 404
+
+
+# --- push notifications ---
+
+
+def test_push_sends_each_new_question_once_and_chat_replies_to_signed_in_devices(api, monkeypatch):
+    def evening(user):
+        local = now().astimezone(ZoneInfo(user.timezone))
+        return (local + timedelta(days=2 - local.weekday())).replace(hour=20)
+    monkeypatch.setattr(notify, "_clock", evening)
+    sent = []
+
+    def webpush(sub, data, **_):
+        sent.append((sub["endpoint"].rsplit("/", 1)[1], json.loads(data)))
+        if sub["endpoint"].endswith("/gone"):
+            raise push.WebPushException("Push failed: 410", response=SimpleNamespace(status_code=410))
+    monkeypatch.setattr(push, "webpush", webpush)
+    monkeypatch.setattr(config, "VAPID_PRIVATE_KEY", "test")
+
+    def device(name: str, headers: dict | None = None) -> int:
+        endpoint = f"https://fcm.googleapis.com/fcm/send/{user_id(api)}/{name}"
+        sub = {"endpoint": endpoint, "keys": {"p256dh": "k", "auth": "a"}}
+        return api.post("/push/subscriptions", json=sub, headers=headers or {}).status_code
+
+    def session() -> dict:
+        tokens = api.post("/auth/login", json={"email": api.tokens["email"], "password": PASSWORD}).json()
+        return tokens | {"headers": {"Authorization": f"Bearer {tokens['access_token']}"}}
+
+    bad = {"endpoint": "https://169.254.169.254/latest", "keys": {"p256dh": "k", "auth": "a"}}
+    assert api.post("/push/subscriptions", json=bad).status_code == 422  # only the browsers' push services
+    assert device("phone") == device("phone") == 204
+    assert device("gone", session()["headers"]) == 204
+    signed_out = session()
+    assert device("laptop", signed_out["headers"]) == 204
+    assert api.post("/auth/logout", json={"refresh_token": signed_out["refresh_token"]}).status_code == 204
+
+    push.deliver()  # the evening check-in is made and pushed without anyone opening the app
+    [n] = api.get("/notifications").json()
+    message = {"title": "How was today?", "body": n["reason"], "url": "/notifications", "tag": f"n{n['id']}"}
+    assert sorted(sent) == [("gone", message), ("phone", message)]  # not the device that signed out
+    push.deliver()
+    assert len(sent) == 2  # once each
+    with Session() as s:  # the browser that went away is forgotten; the signed-out one waits for its next sign-in
+        assert sorted(e.rsplit("/", 1)[1] for e in s.scalars(select(PushSubscription.endpoint).where(
+            PushSubscription.endpoint.contains(f"/{user_id(api)}/")))) == ["laptop", "phone"]
+
+    say(api, "Back from the gym")  # Lifelog's reply in a chat comes as a notification too
+    chat = api.convo
+    assert sent[2:] == [("phone", {"title": "Lifelog", "body": "Nice. How did it go?", "url": f"/chat/{chat}",
+                                   "tag": f"chat{chat}"})]
+
+    question = SimpleNamespace(id=1, question="How's swimming going?", reason="You haven't mentioned it in 15 days.")
+    assert push._message(question, locked=True)["body"] == "Lifelog has a question for you."  # nothing from the journal
 
 
 # --- journal ---

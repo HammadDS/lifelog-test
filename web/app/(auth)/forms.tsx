@@ -11,17 +11,17 @@ const noop = () => () => {};
 export function SignInForm({ next }: { next: string }) {
   const [state, action] = useActionState<FormState, FormData>(signIn, null);
   return (
-    <form action={action} className="mt-8 flex flex-col gap-5">
+    <form action={action} className="mt-8 flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
       <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} defaultValue={state?.values?.email} />
       <PasswordField label="Password" name="password" autoComplete="current-password" required />
       <FormMessage state={state} />
       <Submit pendingText="Signing in...">Sign in</Submit>
-      <div className="flex justify-between text-sm">
-        <Link href="/forgot" className="font-medium text-ink-soft hover:text-ink">
+      <div className="flex flex-col items-center">
+        <Link href="/forgot" className="btn btn-plain btn-sm">
           Forgot password?
         </Link>
-        <Link href="/signup" className="font-semibold text-accent hover:underline">
+        <Link href="/signup" className="btn btn-plain btn-sm">
           Create an account
         </Link>
       </div>
@@ -33,7 +33,7 @@ export function SignUpForm() {
   const [state, action] = useActionState<FormState, FormData>(signUp, null);
   const timezone = useSyncExternalStore(noop, deviceZone, () => "");
   return (
-    <form action={action} className="mt-8 flex flex-col gap-5">
+    <form action={action} className="mt-8 flex flex-col gap-4">
       <input type="hidden" name="timezone" value={timezone} />
       <Field label="What should Lifelog call you?" name="name" autoComplete="given-name" maxLength={60} defaultValue={state?.values?.name} />
       <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} defaultValue={state?.values?.email} />
@@ -47,9 +47,9 @@ export function SignUpForm() {
       />
       <FormMessage state={state} />
       <Submit pendingText="Creating your journal...">Create account</Submit>
-      <p className="text-center text-sm text-ink-soft">
-        Already have an account?{" "}
-        <Link href="/signin" className="font-semibold text-accent hover:underline">
+      <p className="flex flex-wrap items-center justify-center text-subhead text-ink-soft">
+        Already have an account?
+        <Link href="/signin" className="btn btn-plain btn-sm px-1.5">
           Sign in
         </Link>
       </p>
@@ -60,11 +60,11 @@ export function SignUpForm() {
 export function ForgotForm() {
   const [state, action] = useActionState<FormState, FormData>(requestReset, null);
   return (
-    <form action={action} className="mt-8 flex flex-col gap-5">
-      <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} defaultValue={state?.values?.email} />
+    <form action={action} className="mt-8 flex flex-col gap-4">
+      <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} enterKeyHint="send" defaultValue={state?.values?.email} />
       <FormMessage state={state} />
       {!state?.done && <Submit pendingText="Sending...">Send reset link</Submit>}
-      <Link href="/signin" className="text-center text-sm font-medium text-ink-soft hover:text-ink">
+      <Link href="/signin" className="btn btn-plain btn-sm self-center">
         Back to sign in
       </Link>
     </form>
@@ -75,9 +75,9 @@ export function ResetForm({ token }: { token: string }) {
   const [state, action] = useActionState<FormState, FormData>(resetPassword, null);
   if (!token) {
     return (
-      <p className="mt-8 text-ink-soft">
+      <p className="mt-8 text-center text-subhead text-ink-soft">
         This link is missing its code.{" "}
-        <Link href="/forgot" className="font-semibold text-accent hover:underline">
+        <Link href="/forgot" className="font-semibold text-accent">
           Ask for a new one
         </Link>
         .
@@ -85,7 +85,7 @@ export function ResetForm({ token }: { token: string }) {
     );
   }
   return (
-    <form action={action} className="mt-8 flex flex-col gap-5">
+    <form action={action} className="mt-8 flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       <PasswordField label="New password" name="password" autoComplete="new-password" required minLength={10} hint="At least 10 characters." />
       <PasswordField label="Type it again" name="confirm" autoComplete="new-password" required minLength={10} />
@@ -99,11 +99,11 @@ export function VerifyForm({ token }: { token: string }) {
   // A button, not an automatic check on page load: email scanners open links, and that would spend the token.
   const [state, action] = useActionState<FormState, FormData>(verifyEmail, null);
   return (
-    <form action={action} className="mt-8 flex flex-col gap-5">
+    <form action={action} className="mt-8 flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       <FormMessage state={state} />
       {state?.done ? (
-        <Link href="/journal" className="w-full rounded-full bg-accent px-5 py-3 text-center font-semibold text-accent-ink">
+        <Link href="/journal" className="btn btn-filled btn-lg">
           Open my journal
         </Link>
       ) : (

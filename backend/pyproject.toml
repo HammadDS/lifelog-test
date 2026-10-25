@@ -16,6 +16,7 @@ dependencies = [
     "pillow>=13.0.0",
     "psycopg[binary]",
     "pyjwt>=2.15.1",
+    "pywebpush>=2.5.0",
     "sqlalchemy>=2.0",
     "tokenizers>=0.23.3",
     "uvicorn",
