@@ -5,7 +5,8 @@ import ChatList from "./chat-list";
 
 export default function ChatLayout({ children }: LayoutProps<"/chat">) {
   return (
-    <div className="grid grid-cols-1 h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom))] lg:h-[100dvh] lg:grid-cols-[20rem_1fr]">
+    // data-fullscreen: the app layout drops its tab-bar padding, so this fills the screen (the list pads itself).
+    <div data-fullscreen className="grid h-[100dvh] grid-cols-1 lg:grid-cols-[20rem_1fr]">
       <Suspense fallback={<div className="hidden border-r border-line lg:block" />}>
         <List />
       </Suspense>

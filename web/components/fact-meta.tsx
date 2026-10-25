@@ -7,7 +7,7 @@ import { shortDate } from "@/lib/format";
 export function CategoryTag({ category }: { category: Fact["category"] }) {
   if (category === "fact") return null;
   return (
-    <span className="ml-1.5 rounded-full bg-sunken px-2 py-0.5 align-middle text-[11px] font-medium text-ink-soft">
+    <span className="ml-1.5 rounded-full bg-sunken px-2 py-0.5 align-middle text-caption-2 font-medium text-ink-soft">
       {category}
     </span>
   );
@@ -17,7 +17,7 @@ export function FactMeta({ fact, history, timezone }: { fact: Fact; history: Int
   const before = history.filter((h) => h.key === fact.key && h.category === fact.category).reverse(); // most recent first
   if (!fact.quote && before.length === 0) return null;
   return (
-    <div className="mt-1 space-y-0.5 text-[13px] leading-snug text-ink-faint">
+    <div className="mt-1 space-y-0.5 text-footnote text-ink-faint">
       {fact.quote && (
         <p>
           <q className="italic">{fact.quote}</q> <span className="whitespace-nowrap">{shortDate(fact.learned_at, timezone)}</span>

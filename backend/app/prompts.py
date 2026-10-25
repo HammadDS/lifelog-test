@@ -48,7 +48,7 @@ For each statement:
   preference: how they like things, including how Lifelog talks to them ("don't ask me so many questions")
   temporary: today's mood, a passing state, a one-off moment or a plan for today or tonight ("so tired today",
     "shoulder hurts a bit", "Ammi made nihari for lunch", "teaching her stats tonight")
-  joke: banter, sarcasm, exaggeration, memes, bakchodi, anything not meant literally
+  joke: banter, sarcasm, exaggeration, memes, anything not meant literally
   hypothetical: imagined situations, roleplay, "what if I...", words quoted from a film or from someone else
   question: anything they ask. Asking about something is not having or being it.
 - serious: "yes", "no" or "unclear". Laughter (lol, haha, a laughing emoji) beside a big claim means "no" or

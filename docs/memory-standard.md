@@ -25,7 +25,7 @@ in `backend/app/main.py`). The user overrides both, from the Memory page.
 | belief | what they think or argue | the person, labelled `belief` | chat context says it's their view, not the truth |
 | preference | how they like things, incl. how Lifelog talks | the person, labelled `preference` | chat context |
 | temporary | today's mood, a passing state, a one-off plan | the day only | the day's chat and journal entry |
-| joke | banter, sarcasm, exaggeration, bakchodi | nowhere | |
+| joke | banter, sarcasm, exaggeration | nowhere | |
 | hypothetical | what-ifs, roleplay, quoted words | nowhere | |
 | question | anything they ask | nowhere (counts a day for a known topic) | |
 

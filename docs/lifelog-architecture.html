@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lifelog Architecture</title>
+<style>
+  /* Layout: architecture-diagram-creator style. A white sheet on a violet gradient, six sections top to bottom,
+     colour by role: blue data, orange processing, violet AI, green outputs. */
+  :root {
+    --grad-a: #667eea;
+    --grad-b: #764ba2;
+    --sheet: #ffffff;
+    --ink: #2d3748;
+    --muted: #718096;
+    --soft: #f7fafc;
+    --border: #e2e8f0;
+    --accent: #667eea;
+    --arrow: #4a5568;
+    --data: #3182ce;
+    --proc: #dd6b20;
+    --ai: #805ad5;
+    --out: #2f855a;
+    --on-color: #ffffff;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --grad-a: #3c3f9e; --grad-b: #4b2f6e; --sheet: #171923; --ink: #e2e8f0; --muted: #a0aec0;
+      --soft: #212536; --border: #343a4f; --accent: #a3b1f7; --arrow: #cbd5e0; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --grad-a: #3c3f9e; --grad-b: #4b2f6e; --sheet: #171923; --ink: #e2e8f0; --muted: #a0aec0;
+    --soft: #212536; --border: #343a4f; --accent: #a3b1f7; --arrow: #cbd5e0; color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--grad-a) linear-gradient(135deg, var(--grad-a) 0%, var(--grad-b) 100%);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.55;
+    padding-block: 2rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    min-height: 100%;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: var(--sheet);
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgb(20 10 50 / 0.3);
+    padding: clamp(1.25rem, 4vw, 3rem);
+  }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); text-align: center; margin: 0 0 0.4rem; text-wrap: balance; line-height: 1.15; }
+  .subtitle { text-align: center; color: var(--muted); font-size: 1.05rem; margin: 0 auto 2rem; max-width: 65ch; text-wrap: balance; }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+  .metric-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #ffffff; border-radius: 12px; padding: 1.25rem; text-align: center;
+  }
+  .metric-value { font-size: 1.9rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .metric-label { font-size: 0.88rem; opacity: 0.92; margin-top: 0.35rem; }
+
+  .section { margin-top: 2.75rem; }
+  .section-title { font-size: 1.45rem; margin: 0 0 1rem; padding-bottom: 0.5rem; border-bottom: 3px solid var(--accent); text-wrap: balance; }
+  .lede { color: var(--muted); max-width: 70ch; margin: -0.25rem 0 1rem; }
+
+  .diagram-container { background: var(--soft); border-radius: 12px; padding: 1.25rem; overflow-x: auto; }
+  .diagram-container svg { display: block; width: 100%; height: auto; min-width: 760px; }
+  svg .t { fill: var(--on-color); font: 600 15px var(--font); }
+  svg .s { fill: var(--on-color); font: 12px var(--font); opacity: 0.9; }
+  svg .lab { fill: var(--ink); font: 700 12px var(--font); letter-spacing: 0.08em; text-transform: uppercase; }
+  svg .note { fill: var(--muted); font: 13px var(--font); }
+  svg .ar { stroke: var(--arrow); stroke-width: 2; fill: none; }
+  svg .ar.dash { stroke-dasharray: 6 5; }
+  svg .ah { fill: var(--arrow); }
+  svg .data { fill: var(--data); } svg .proc { fill: var(--proc); } svg .ai { fill: var(--ai); } svg .out { fill: var(--out); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; justify-content: center; margin-top: 1rem; padding: 0.9rem 1rem; background: var(--soft); border-radius: 12px; font-size: 0.9rem; }
+  .legend-item { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .legend-box { width: 16px; height: 16px; border-radius: 4px; }
+
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+  .feature-card { background: var(--sheet); border: 2px solid var(--border); border-radius: 12px; padding: 1.25rem; min-width: 0; transition: transform 0.2s, box-shadow 0.2s; }
+  .feature-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgb(20 10 50 / 0.12); }
+  .feature-card h3 { color: var(--accent); margin: 0 0 0.5rem; font-size: 1.1rem; }
+  .feature-card ul { list-style: none; margin: 0; padding: 0; line-height: 1.75; }
+  .feature-card li { padding-left: 1.2em; text-indent: -1.2em; }
+  .feature-card li::before { content: "\2192\00a0"; color: var(--accent); font-weight: 700; }
+  .feature-card p { margin: 0; }
+
+  .layers { display: grid; gap: 0.75rem; }
+  .layer { display: grid; grid-template-columns: 10rem 1fr; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); }
+  .layer-name { color: var(--on-color); padding: 1rem; font-weight: 700; display: flex; flex-direction: column; justify-content: center; gap: 0.2rem; }
+  .layer-name small { font-weight: 500; opacity: 0.9; font-size: 0.8rem; }
+  .layer-body { padding: 0.9rem 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-content: center; background: var(--sheet); min-width: 0; }
+  .chip { border: 1px solid var(--border); background: var(--soft); border-radius: 8px; padding: 0.3rem 0.6rem; font-size: 0.88rem; }
+  .chip b { font-weight: 650; }
+  code { font-family: var(--mono); font-size: 0.86em; background: var(--soft); border: 1px solid var(--border); border-radius: 5px; padding: 0.05em 0.35em; }
+  .bg-data { background: var(--data); } .bg-proc { background: var(--proc); } .bg-ai { background: var(--ai); } .bg-out { background: var(--out); }
+
+
+  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0 0 2rem; }
+  .tab {
+    min-height: 44px; padding: 0.55rem 1.15rem; border-radius: 999px; border: 2px solid var(--border);
+    background: var(--soft); color: var(--ink); font: 600 0.95rem var(--font); cursor: pointer;
+  }
+  .tab:hover { border-color: var(--accent); }
+  .tab[aria-selected="true"] { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; border-color: transparent; }
+  .tab:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .pill { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.78rem; font-weight: 650; color: #ffffff; }
+  .pill.built { background: var(--out); } .pill.partly { background: var(--proc); } .pill.not { background: var(--muted); }
+  .pill.cat { background: var(--soft); color: var(--ink); border: 1px solid var(--border); font-weight: 600; }
+  .quote { font-style: italic; }
+  .table-wrap { overflow-x: auto; border: 2px solid var(--border); border-radius: 12px; }
+  table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+  thead th { background: var(--soft); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  tbody th { color: var(--accent); font-weight: 650; white-space: nowrap; }
+  tr:last-child th, tr:last-child td { border-bottom: 0; }
+  svg .bar-on { fill: var(--out); } svg .bar-off { fill: var(--proc); }
+  svg .axis { stroke: var(--arrow); stroke-width: 1.5; }
+  svg .cut { stroke: var(--ai); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  svg .tick { fill: var(--muted); font: 12px var(--font); }
+  svg .pt { stroke: var(--sheet); stroke-width: 2; }
+  svg .pt-lab { fill: var(--ink); font: 13px var(--font); }
+  svg .ring { fill: none; stroke: var(--ai); stroke-width: 2; stroke-dasharray: 5 4; }
+
+  @media (max-width: 640px) {
+    .layer { grid-template-columns: 1fr; }
+    .diagram-container { padding: 0.75rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .feature-card { transition: none; } .feature-card:hover { transform: none; } }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Lifelog - Architecture Overview</h1>
+  <p class="subtitle">A journal you keep by talking. Next.js 16 in front, FastAPI and Postgres with pgvector behind it, Claude for the words, Whisper and e5 running on the server itself.</p>
+
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" id="tab-architecture" data-view="architecture" aria-controls="view-architecture" aria-selected="true">Architecture</button>
+    <button class="tab" role="tab" id="tab-search" data-view="search" aria-controls="view-search" aria-selected="false" tabindex="-1">Search and recall</button>
+    <button class="tab" role="tab" id="tab-person" data-view="person" aria-controls="view-person" aria-selected="false" tabindex="-1">Understanding a person</button>
+  </div>
+
+  <div id="view-architecture" role="tabpanel" aria-labelledby="tab-architecture">
+
+  <div class="metric-grid">
+    <div class="metric-card"><div class="metric-value">20</div><div class="metric-label">latest messages sent to Claude per reply; older chats come back through recall</div></div>
+    <div class="metric-card"><div class="metric-value">384</div><div class="metric-label">dimensions per recall vector (multilingual-e5-small, HNSW cosine)</div></div>
+    <div class="metric-card"><div class="metric-value">22/22</div><div class="metric-label">memory test cases passing on the real model, wrong-person 0</div></div>
+    <div class="metric-card"><div class="metric-value">105</div><div class="metric-label">backend tests on the real migrations, plus 4 browser tests</div></div>
+  </div>
+
+  <!-- 1. Business context -->
+  <section class="section" aria-labelledby="s-business">
+    <h2 class="section-title" id="s-business">Business context</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>Objective</h3>
+        <ul>
+          <li>Keep a diary without writing one: talk, and Lifelog writes the day's entry in your voice</li>
+          <li>Remember what matters to you, in your own words, and ask one good question a day</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Users</h3>
+        <ul>
+          <li>People who want a journal but never keep one going</li>
+          <li>Phone first: every screen is built for a 412px wide screen, desktop too</li>
+          <li>English, Urdu and Roman Urdu in the same chat</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Value</h3>
+        <ul>
+          <li>A friend who listens instead of an assistant that offers</li>
+          <li>A map of what you've been into, and look backs over any stretch of days</li>
+          <li>Memory you can read, fix and delete, each detail backed by your quote</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Success metrics (PLAN.md)</h3>
+        <ul>
+          <li>Opens the app without a notification</li>
+          <li>Replies to Lifelog's question with more than three words</li>
+          <li>Keeps a streak: days journaled, longest streak on Home</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Data flow -->
+  <section class="section" aria-labelledby="s-flow">
+    <h2 class="section-title" id="s-flow">Data flow</h2>
+    <p class="lede">What comes in, what works on it, and what comes out. Every request goes through the FastAPI backend; the browser never talks to it directly.</p>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1100 580" role="img" aria-label="Data flow: sources on the left go through FastAPI to the AI models and triggers, which produce chat replies, journal entries, memory, look backs and notifications, all stored in Postgres with pgvector.">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <text class="lab" x="110" y="38" text-anchor="middle">Sources</text>
+        <text class="lab" x="335" y="38" text-anchor="middle">API</text>
+        <text class="lab" x="595" y="38" text-anchor="middle">Models and triggers</text>
+        <text class="lab" x="935" y="38" text-anchor="middle">Outputs</text>
+
+        <!-- sources -->
+        <rect class="data" x="20" y="60" width="180" height="64" rx="10"/><text class="t" x="110" y="88" text-anchor="middle">Typed message</text><text class="s" x="110" y="108" text-anchor="middle">the chat box</text>
+        <rect class="data" x="20" y="150" width="180" height="64" rx="10"/><text class="t" x="110" y="178" text-anchor="middle">Voice note</text><text class="s" x="110" y="198" text-anchor="middle">up to 60 s, never kept</text>
+        <rect class="data" x="20" y="240" width="180" height="64" rx="10"/><text class="t" x="110" y="268" text-anchor="middle">Mood and tags</text><text class="s" x="110" y="288" text-anchor="middle">the journal day</text>
+        <rect class="data" x="20" y="330" width="180" height="64" rx="10"/><text class="t" x="110" y="358" text-anchor="middle">Photos</text><text class="s" x="110" y="378" text-anchor="middle">per day, 12 MB each</text>
+        <rect class="data" x="20" y="420" width="180" height="64" rx="10"/><text class="t" x="110" y="448" text-anchor="middle">Days to look back on</text><text class="s" x="110" y="468" text-anchor="middle">a week, or up to 31</text>
+
+        <!-- api -->
+        <rect class="proc" x="250" y="60" width="170" height="424" rx="12"/>
+        <text class="t" x="335" y="100" text-anchor="middle">FastAPI</text>
+        <text class="s" x="335" y="150" text-anchor="middle">sign-in, sessions</text>
+        <text class="s" x="335" y="190" text-anchor="middle">rate limits, daily quota</text>
+        <text class="s" x="335" y="230" text-anchor="middle">body size limits</text>
+        <text class="s" x="335" y="270" text-anchor="middle">memory standard rules</text>
+        <text class="s" x="335" y="310" text-anchor="middle">fact history, mention days</text>
+        <text class="s" x="335" y="350" text-anchor="middle">notification triggers</text>
+        <text class="s" x="335" y="390" text-anchor="middle">email outbox, retries</text>
+        <text class="s" x="335" y="430" text-anchor="middle">export, delete account</text>
+
+        <!-- models and triggers -->
+        <rect class="ai" x="470" y="60" width="250" height="64" rx="10"/><text class="t" x="595" y="88" text-anchor="middle">Whisper small</text><text class="s" x="595" y="108" text-anchor="middle">voice to words, on the CPU</text>
+        <rect class="ai" x="470" y="150" width="250" height="64" rx="10"/><text class="t" x="595" y="178" text-anchor="middle">Recall: e5 and pgvector</text><text class="s" x="595" y="198" text-anchor="middle">older lines at 0.85 or closer, top 5</text>
+        <rect class="ai" x="470" y="240" width="250" height="64" rx="10"/><text class="t" x="595" y="268" text-anchor="middle">Claude: the reply</text><text class="s" x="595" y="288" text-anchor="middle">persona, memory, last 20 messages</text>
+        <rect class="ai" x="470" y="330" width="250" height="64" rx="10"/><text class="t" x="595" y="358" text-anchor="middle">Claude: extract and write</text><text class="s" x="595" y="378" text-anchor="middle">labels statements, entries, look backs</text>
+        <rect class="proc" x="470" y="420" width="250" height="64" rx="10"/><text class="t" x="595" y="448" text-anchor="middle">Daily question</text><text class="s" x="595" y="468" text-anchor="middle">1 a day, plus Saturday's look back</text>
+
+        <!-- outputs -->
+        <rect class="out" x="790" y="60" width="290" height="64" rx="10"/><text class="t" x="935" y="88" text-anchor="middle">Draft in the message box</text><text class="s" x="935" y="108" text-anchor="middle">checked before sending</text>
+        <rect class="out" x="790" y="150" width="290" height="64" rx="10"/><text class="t" x="935" y="178" text-anchor="middle">Chat reply</text><text class="s" x="935" y="198" text-anchor="middle">short, warm, at most one question</text>
+        <rect class="out" x="790" y="240" width="290" height="64" rx="10"/><text class="t" x="935" y="268" text-anchor="middle">Memory</text><text class="s" x="935" y="288" text-anchor="middle">topics, people, quotes, history</text>
+        <rect class="out" x="790" y="330" width="290" height="64" rx="10"/><text class="t" x="935" y="358" text-anchor="middle">Journal entry and look backs</text><text class="s" x="935" y="378" text-anchor="middle">Home map, moods, patterns</text>
+        <rect class="out" x="790" y="420" width="290" height="64" rx="10"/><text class="t" x="935" y="448" text-anchor="middle">Notifications</text><text class="s" x="935" y="468" text-anchor="middle">each with a one-line reason</text>
+
+        <!-- storage -->
+        <rect class="data" x="250" y="516" width="830" height="50" rx="12"/>
+        <text class="t" x="665" y="547" text-anchor="middle">Postgres 16 + pgvector: chats, entries, memory, mention days, 384-number vectors</text>
+
+        <!-- arrows: sources to api -->
+        <path class="ar" d="M200,92 H248" marker-end="url(#a1)"/>
+        <path class="ar" d="M200,182 H248" marker-end="url(#a1)"/>
+        <path class="ar" d="M200,272 H248" marker-end="url(#a1)"/>
+        <path class="ar" d="M200,362 H248" marker-end="url(#a1)"/>
+        <path class="ar" d="M200,452 H248" marker-end="url(#a1)"/>
+        <!-- api to models -->
+        <path class="ar" d="M420,92 H468" marker-end="url(#a1)"/>
+        <path class="ar" d="M420,182 H468" marker-end="url(#a1)"/>
+        <path class="ar" d="M420,272 H468" marker-end="url(#a1)"/>
+        <path class="ar" d="M420,362 H468" marker-end="url(#a1)"/>
+        <path class="ar" d="M420,452 H468" marker-end="url(#a1)"/>
+        <!-- recall feeds the reply -->
+        <path class="ar" d="M595,214 V238" marker-end="url(#a1)"/>
+        <!-- models to outputs -->
+        <path class="ar" d="M720,92 H788" marker-end="url(#a1)"/>
+        <path class="ar" d="M720,272 C755,272 755,182 788,182" marker-end="url(#a1)"/>
+        <path class="ar" d="M720,362 C755,362 755,272 788,272" marker-end="url(#a1)"/>
+        <path class="ar" d="M720,362 H788" marker-end="url(#a1)"/>
+        <path class="ar" d="M720,452 H788" marker-end="url(#a1)"/>
+        <!-- api and storage -->
+        <path class="ar dash" d="M335,486 V514" marker-end="url(#a1)"/>
+      </svg>
+    </div>
+    <div class="legend" aria-label="Colours">
+      <span class="legend-item"><span class="legend-box bg-data"></span>Data in, and storage</span>
+      <span class="legend-item"><span class="legend-box bg-proc"></span>Processing and rules</span>
+      <span class="legend-item"><span class="legend-box bg-ai"></span>AI models</span>
+      <span class="legend-item"><span class="legend-box bg-out"></span>What you see</span>
+    </div>
+  </section>
+
+  <!-- 3. Processing pipeline -->
+  <section class="section" aria-labelledby="s-pipeline">
+    <h2 class="section-title" id="s-pipeline">Processing pipeline</h2>
+    <p class="lede">One message, end to end. The reply comes back first; recall and memory work happen after it, in the background, by the rules in <code>docs/memory-standard.md</code>.</p>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1100 320" role="img" aria-label="Pipeline: browser, Next.js action, FastAPI, recall search, Claude reply, saved and shown; then in the background: embed the message, label statements, check they are literal and the user's own words, keep five kinds, file under a topic or person, update memory with history.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <text class="lab" x="20" y="26">While you wait</text>
+        <rect class="data" x="20" y="40" width="150" height="70" rx="10"/><text class="t" x="95" y="70" text-anchor="middle">Browser</text><text class="s" x="95" y="90" text-anchor="middle">message or voice</text>
+        <rect class="proc" x="200" y="40" width="150" height="70" rx="10"/><text class="t" x="275" y="70" text-anchor="middle">Next.js action</text><text class="s" x="275" y="90" text-anchor="middle">httpOnly cookies</text>
+        <rect class="proc" x="380" y="40" width="150" height="70" rx="10"/><text class="t" x="455" y="70" text-anchor="middle">FastAPI</text><text class="s" x="455" y="90" text-anchor="middle">auth, limits, quota</text>
+        <rect class="ai" x="560" y="40" width="150" height="70" rx="10"/><text class="t" x="635" y="70" text-anchor="middle">Recall search</text><text class="s" x="635" y="90" text-anchor="middle">0.85+, top 5</text>
+        <rect class="ai" x="740" y="40" width="150" height="70" rx="10"/><text class="t" x="815" y="70" text-anchor="middle">Claude reply</text><text class="s" x="815" y="90" text-anchor="middle">last 20 messages</text>
+        <rect class="out" x="920" y="40" width="150" height="70" rx="10"/><text class="t" x="995" y="70" text-anchor="middle">Saved, shown</text><text class="s" x="995" y="90" text-anchor="middle">in the chat</text>
+        <path class="ar" d="M170,75 H198" marker-end="url(#a2)"/>
+        <path class="ar" d="M350,75 H378" marker-end="url(#a2)"/>
+        <path class="ar" d="M530,75 H558" marker-end="url(#a2)"/>
+        <path class="ar" d="M710,75 H738" marker-end="url(#a2)"/>
+        <path class="ar" d="M890,75 H918" marker-end="url(#a2)"/>
+        <path class="ar dash" d="M995,110 V132 H95 V172" marker-end="url(#a2)"/>
+
+        <text class="lab" x="115" y="158">Right after, in the background</text>
+        <rect class="ai" x="20" y="175" width="150" height="70" rx="10"/><text class="t" x="95" y="205" text-anchor="middle">Embed message</text><text class="s" x="95" y="225" text-anchor="middle">e5, for later recall</text>
+        <rect class="ai" x="200" y="175" width="150" height="70" rx="10"/><text class="t" x="275" y="205" text-anchor="middle">Label statements</text><text class="s" x="275" y="225" text-anchor="middle">kind, who, quote</text>
+        <rect class="proc" x="380" y="175" width="150" height="70" rx="10"/><text class="t" x="455" y="205" text-anchor="middle">Literal, theirs?</text><text class="s" x="455" y="225" text-anchor="middle">serious, 3+ word quote</text>
+        <rect class="proc" x="560" y="175" width="150" height="70" rx="10"/><text class="t" x="635" y="205" text-anchor="middle">Kept kinds only</text><text class="s" x="635" y="225" text-anchor="middle">5 of 9 categories</text>
+        <rect class="proc" x="740" y="175" width="150" height="70" rx="10"/><text class="t" x="815" y="205" text-anchor="middle">Topic or person</text><text class="s" x="815" y="225" text-anchor="middle">+1 mention day</text>
+        <rect class="out" x="920" y="175" width="150" height="70" rx="10"/><text class="t" x="995" y="205" text-anchor="middle">Memory</text><text class="s" x="995" y="225" text-anchor="middle">old values kept</text>
+        <path class="ar" d="M170,210 H198" marker-end="url(#a2)"/>
+        <path class="ar" d="M350,210 H378" marker-end="url(#a2)"/>
+        <path class="ar" d="M530,210 H558" marker-end="url(#a2)"/>
+        <path class="ar" d="M710,210 H738" marker-end="url(#a2)"/>
+        <path class="ar" d="M890,210 H918" marker-end="url(#a2)"/>
+
+        <text class="note" x="20" y="278">Dropped on the way: jokes, what-ifs, questions, passing moods, and anything not in the user's own words.</text>
+        <text class="note" x="20" y="300">Strength is counted, not judged: under 3 days mentioned, 3 or more recurring, 3 or more across 14 days established.</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 4. System architecture -->
+  <section class="section" aria-labelledby="s-system">
+    <h2 class="section-title" id="s-system">System architecture</h2>
+    <div class="layers">
+      <div class="layer">
+        <div class="layer-name bg-out">Output<small>web, port 3000</small></div>
+        <div class="layer-body">
+          <span class="chip"><b>Next.js 16</b> App Router, Cache Components</span>
+          <span class="chip"><b>React 19</b>, Tailwind v4, Motion</span>
+          <span class="chip">Home, Chat, Journal, Memory, Notifications, Search, Settings</span>
+          <span class="chip"><code>proxy.ts</code> refreshes sessions</span>
+          <span class="chip"><code>lib/backend.ts</code>, the only caller of the API</span>
+          <span class="chip">Light, dark, system themes</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-name bg-proc">Services<small>backend, port 8008 / 8000</small></div>
+        <div class="layer-body">
+          <span class="chip"><b>FastAPI</b>, Python 3.12, uv</span>
+          <span class="chip"><code>auth.py</code> argon2id, 15 min JWT, rotating refresh</span>
+          <span class="chip"><code>main.py</code> chats, journal, memory, look backs, photos, export</span>
+          <span class="chip"><code>notify.py</code> one question a day</span>
+          <span class="chip"><code>mail.py</code> outbox with retries</span>
+          <span class="chip">Rate limits, quota, body limits, security headers</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-name bg-ai">AI<small>in-process and API</small></div>
+        <div class="layer-body">
+          <span class="chip"><b>Claude Opus 5.5</b>, prompts in <code>prompts.py</code></span>
+          <span class="chip">FRIEND_PERSONA, MEMORY_EXTRACTOR, JOURNAL_ENTRY_WRITER, LOOK_BACK_WRITER</span>
+          <span class="chip"><b>faster-whisper small</b>, int8, 2 at a time</span>
+          <span class="chip"><b>multilingual-e5-small</b>, ONNX Runtime</span>
+          <span class="chip">Local dev: Claude Code CLI on your own login</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-name bg-data">Data<small>docker, port 5434</small></div>
+        <div class="layer-body">
+          <span class="chip"><b>Postgres 16</b> + pgvector, Alembic migrations</span>
+          <span class="chip">users, sessions, conversations, entries, photos</span>
+          <span class="chip">interests, facts (with history), mentions</span>
+          <span class="chip">recollections: vector(384), HNSW cosine</span>
+          <span class="chip">reflections, notifications, outbox, locks</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Features -->
+  <section class="section" aria-labelledby="s-features">
+    <h2 class="section-title" id="s-features">Features</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>Chat</h3>
+        <ul>
+          <li>Many chats, titled by Lifelog, rename and delete</li>
+          <li>Voice notes into the message box, self-hosted Whisper</li>
+          <li>Recall brings back related lines from older chats</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Journal and Home</h3>
+        <ul>
+          <li>A page a day: mood, activities, entry, prompts, photos</li>
+          <li>Map of the things and people you talk about</li>
+          <li>Look backs over this week or any 1 to 31 days</li>
+          <li>Mood patterns, a year of moods, streaks, On this day</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Memory (mem-1.0)</h3>
+        <ul>
+          <li>Every detail quotes your own words</li>
+          <li>Other people kept apart from you</li>
+          <li>History kept: "was 170kg until 17 Oct"</li>
+          <li>Fix or forget anything, drop what you stopped</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Security</h3>
+        <ul>
+          <li>Tokens in httpOnly cookies, never in the browser's scripts</li>
+          <li>Sign-in throttled per IP and email, no account lockouts</li>
+          <li>Passcode lock, password needed after 15 misses</li>
+          <li>CSP, HSTS, generic errors with a request id</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Reliability</h3>
+        <ul>
+          <li>Emails recorded first, retried every minute up to 12 times</li>
+          <li>Model calls time out at 60 s with one retry</li>
+          <li>Whisper busy returns 503 with Retry-After</li>
+          <li>100 worker threads, voice decoded up to 75 s only</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Privacy and quality</h3>
+        <ul>
+          <li>Audio never stored; query strings kept out of logs</li>
+          <li>Full export as streamed JSON, delete account any time</li>
+          <li>105 backend tests, 4 browser tests, memory test set</li>
+          <li>Migrations checked against the models in CI</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Deployment -->
+  <section class="section" aria-labelledby="s-deploy">
+    <h2 class="section-title" id="s-deploy">Deployment</h2>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1100 230" role="img" aria-label="Production: browser to a TLS proxy, to the web container on port 3000, to the backend container on port 8000, to Postgres; a one-off migrate container runs Alembic before the backend starts.">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <rect class="data" x="20" y="40" width="170" height="74" rx="10"/><text class="t" x="105" y="72" text-anchor="middle">Phone or browser</text><text class="s" x="105" y="94" text-anchor="middle">https only</text>
+        <rect class="proc" x="240" y="40" width="190" height="74" rx="10"/><text class="t" x="335" y="72" text-anchor="middle">TLS proxy</text><text class="s" x="335" y="94" text-anchor="middle">adds X-Forwarded-For</text>
+        <rect class="out" x="480" y="40" width="180" height="74" rx="10"/><text class="t" x="570" y="72" text-anchor="middle">web :3000</text><text class="s" x="570" y="94" text-anchor="middle">Next.js standalone</text>
+        <rect class="proc" x="710" y="40" width="190" height="74" rx="10"/><text class="t" x="805" y="72" text-anchor="middle">backend :8000</text><text class="s" x="805" y="94" text-anchor="middle">uvicorn, models baked in</text>
+        <rect class="data" x="950" y="40" width="130" height="74" rx="10"/><text class="t" x="1015" y="72" text-anchor="middle">db</text><text class="s" x="1015" y="94" text-anchor="middle">pgvector:pg16</text>
+        <rect class="proc" x="710" y="150" width="190" height="60" rx="10"/><text class="t" x="805" y="176" text-anchor="middle">migrate</text><text class="s" x="805" y="196" text-anchor="middle">alembic upgrade, once</text>
+        <path class="ar" d="M190,77 H238" marker-end="url(#a3)"/>
+        <path class="ar" d="M430,77 H478" marker-end="url(#a3)"/>
+        <path class="ar" d="M660,77 H708" marker-end="url(#a3)"/>
+        <path class="ar" d="M900,77 H948" marker-end="url(#a3)"/>
+        <path class="ar dash" d="M900,180 H1015 V116" marker-end="url(#a3)"/>
+        <text class="note" x="20" y="160">Only web is published. The backend is reachable</text>
+        <text class="note" x="20" y="180">from web alone, and refuses to start without</text>
+        <text class="note" x="20" y="200">a strong JWT_SECRET, SMTP and an https APP_URL.</text>
+      </svg>
+    </div>
+    <div class="feature-grid" style="margin-top: 1rem">
+      <div class="feature-card">
+        <h3>Prerequisites</h3>
+        <ul>
+          <li>Docker with compose, uv, Node.js 20.9 or newer</li>
+          <li>Claude: Claude Code CLI login locally, or <code>ANTHROPIC_API_KEY</code></li>
+          <li>About 1 GB for the voice and recall models</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Local workflow</h3>
+        <ul>
+          <li><code>make setup</code> once, or <code>/setup</code> in Claude Code</li>
+          <li><code>make up</code>: db on 5434, backend on 8008, web on 3000</li>
+          <li><code>make test</code>, <code>make e2e</code>, <code>make eval-memory</code></li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>Production</h3>
+        <ul>
+          <li><code>docker compose -f docker-compose.prod.yml up -d --build</code></li>
+          <li>Secrets from <code>.env</code>: JWT, Anthropic, SMTP, Postgres</li>
+          <li>One backend instance: the rate limiter lives in memory</li>
+        </ul>
+      </div>
+      <div class="feature-card">
+        <h3>CI (GitHub Actions)</h3>
+        <ul>
+          <li>Migrations match the models, backend tests, demo data format</li>
+          <li>Lint, types, build, audit of shipped dependencies</li>
+          <li>Both images build</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <div id="view-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+    <div class="metric-grid">
+      <div class="metric-card"><div class="metric-value">384</div><div class="metric-label">numbers describe the meaning of each message you write</div></div>
+      <div class="metric-card"><div class="metric-value">0.85</div><div class="metric-label">how close in meaning an old message must be to come back</div></div>
+      <div class="metric-card"><div class="metric-value">5</div><div class="metric-label">older messages at most, handed to Lifelog before it replies</div></div>
+      <div class="metric-card"><div class="metric-value">0</div><div class="metric-label">messages sent to an outside service to be embedded</div></div>
+    </div>
+
+    <section class="section" aria-labelledby="s-two">
+      <h2 class="section-title" id="s-two">Two kinds of search</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>Recall: search by meaning</h3>
+          <ul>
+            <li>Lifelog runs it by itself, before every reply</li>
+            <li>Finds your older messages that mean something close, even with no word in common</li>
+            <li>"My shoulder is sore again" can bring back a squat session from two weeks ago</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>The Search page: search by words</h3>
+          <ul>
+            <li>You run it, from Search</li>
+            <li>Finds days whose entry, prompt answers or chats contain the exact word</li>
+            <li>Filter by a tag or a mood; no AI involved</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-embed">
+      <h2 class="section-title" id="s-embed">What an embedding is</h2>
+      <p class="lede">A model reads a message and turns its meaning into a list of 384 numbers: a point in a 384-dimension space. Messages about the same thing land near each other, in any wording and in English or Urdu.</p>
+      <div class="diagram-container">
+        <svg viewBox="0 0 1100 360" role="img" aria-label="Illustration: messages about the gym cluster together, messages about philosophy cluster together, and a new message about a sore shoulder lands inside the gym cluster.">
+          <rect x="20" y="20" width="620" height="320" rx="12" fill="none" stroke="var(--border)" stroke-width="2"/>
+          <text class="tick" x="36" y="44">Illustration: 384 dimensions squeezed into 2</text>
+          <circle class="ring" cx="200" cy="200" r="120"/>
+          <text class="lab" x="200" y="96" text-anchor="middle">gym</text>
+          <circle class="pt" cx="150" cy="170" r="9" fill="var(--data)"/><text class="pt-lab" x="164" y="166">175 on deadlift, new PR</text>
+          <circle class="pt" cx="235" cy="228" r="9" fill="var(--data)"/><text class="pt-lab" x="249" y="232">shoulder twinged on squats</text>
+          <circle class="pt" cx="130" cy="262" r="9" fill="var(--data)"/><text class="pt-lab" x="144" y="267">push day with Bilal</text>
+          <circle class="ring" cx="540" cy="175" r="88"/>
+          <text class="lab" x="540" y="102" text-anchor="middle">philosophy</text>
+          <circle class="pt" cx="510" cy="152" r="9" fill="var(--data)"/><text class="pt-lab" x="540" y="140" text-anchor="middle">Kant still holds up</text>
+          <circle class="pt" cx="560" cy="205" r="9" fill="var(--data)"/><text class="pt-lab" x="540" y="232" text-anchor="middle">reading Camus</text>
+          <circle class="pt" cx="205" cy="212" r="11" fill="var(--ai)"/>
+          <circle cx="44" cy="318" r="7" fill="var(--ai)"/>
+          <text class="pt-lab" x="58" y="323">the new message: "shoulder still sore after Saturday"</text>
+
+          <text class="lab" x="680" y="60">How close is close</text>
+          <text class="note" x="680" y="92">Closeness is the angle between two vectors,</text>
+          <text class="note" x="680" y="114">called cosine similarity: 1 means the same</text>
+          <text class="note" x="680" y="136">direction, lower means less alike.</text>
+          <text class="note" x="680" y="176">The new message sits beside "shoulder</text>
+          <text class="note" x="680" y="198">twinged on squats", so that line comes back.</text>
+          <text class="note" x="680" y="220">The philosophy messages are too far away.</text>
+          <text class="note" x="680" y="260">e5 rates almost everything fairly alike,</text>
+          <text class="note" x="680" y="282">so only 0.85 or closer counts as related.</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-store">
+      <h2 class="section-title" id="s-store">Storing a message</h2>
+      <p class="lede">Right after Lifelog replies, in the background, your message is embedded and saved. Chats from before recall existed are filled in with <code>make recall</code>.</p>
+      <div class="diagram-container">
+        <svg viewBox="0 0 1100 170" role="img" aria-label="Storing: your message gets a passage prefix, is split into tokens, goes through the e5 model, the token vectors are averaged into 384 numbers, and saved in the recollections table with an HNSW index.">
+          <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="data" x="20" y="30" width="135" height="74" rx="10"/><text class="t" x="87" y="62" text-anchor="middle">Your message</text><text class="s" x="87" y="84" text-anchor="middle">what you typed</text>
+          <rect class="proc" x="175" y="30" width="135" height="74" rx="10"/><text class="t" x="242" y="62" text-anchor="middle">"passage: "</text><text class="s" x="242" y="84" text-anchor="middle">e5's label for stored text</text>
+          <rect class="proc" x="330" y="30" width="135" height="74" rx="10"/><text class="t" x="397" y="62" text-anchor="middle">Tokenizer</text><text class="s" x="397" y="84" text-anchor="middle">up to 512 word pieces</text>
+          <rect class="ai" x="485" y="30" width="135" height="74" rx="10"/><text class="t" x="552" y="62" text-anchor="middle">e5 model</text><text class="s" x="552" y="84" text-anchor="middle">ONNX, on the CPU</text>
+          <rect class="proc" x="640" y="30" width="135" height="74" rx="10"/><text class="t" x="707" y="62" text-anchor="middle">Average</text><text class="s" x="707" y="84" text-anchor="middle">one vector per message</text>
+          <rect class="ai" x="795" y="30" width="135" height="74" rx="10"/><text class="t" x="862" y="62" text-anchor="middle">384 numbers</text><text class="s" x="862" y="84" text-anchor="middle">the embedding</text>
+          <rect class="data" x="950" y="30" width="130" height="74" rx="10"/><text class="t" x="1015" y="62" text-anchor="middle">recollections</text><text class="s" x="1015" y="84" text-anchor="middle">pgvector + HNSW</text>
+          <path class="ar" d="M155,67 H173" marker-end="url(#a5)"/>
+          <path class="ar" d="M310,67 H328" marker-end="url(#a5)"/>
+          <path class="ar" d="M465,67 H483" marker-end="url(#a5)"/>
+          <path class="ar" d="M620,67 H638" marker-end="url(#a5)"/>
+          <path class="ar" d="M775,67 H793" marker-end="url(#a5)"/>
+          <path class="ar" d="M930,67 H948" marker-end="url(#a5)"/>
+          <text class="note" x="20" y="140">Each row keeps who wrote it, which chat and message, when, the text, and its vector(384). Only your own messages, never Lifelog's replies.</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-recall">
+      <h2 class="section-title" id="s-recall">Recalling, before every reply</h2>
+      <p class="lede">The new message is embedded the same way, then Postgres finds the nearest stored vectors through the HNSW index. The best ones go to Lifelog as background, never to quote back.</p>
+      <div class="diagram-container">
+        <svg viewBox="0 0 1100 300" role="img" aria-label="Recalling: the new message gets a query prefix, goes through e5 to 384 numbers, HNSW finds the nearest of your own messages, skipping the last 20 of this chat, the top 5 are kept if 0.85 or closer, and go into Claude's prompt as background before the reply.">
+          <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="data" x="20" y="30" width="160" height="74" rx="10"/><text class="t" x="100" y="62" text-anchor="middle">New message</text><text class="s" x="100" y="84" text-anchor="middle">just sent</text>
+          <rect class="proc" x="200" y="30" width="160" height="74" rx="10"/><text class="t" x="280" y="62" text-anchor="middle">"query: "</text><text class="s" x="280" y="84" text-anchor="middle">e5's label for a search</text>
+          <rect class="ai" x="380" y="30" width="160" height="74" rx="10"/><text class="t" x="460" y="62" text-anchor="middle">e5, 384 numbers</text><text class="s" x="460" y="84" text-anchor="middle">same model as storing</text>
+          <rect class="data" x="560" y="30" width="160" height="74" rx="10"/><text class="t" x="640" y="62" text-anchor="middle">HNSW search</text><text class="s" x="640" y="84" text-anchor="middle">cosine, your rows only</text>
+          <rect class="proc" x="740" y="30" width="160" height="74" rx="10"/><text class="t" x="820" y="62" text-anchor="middle">Skip recent</text><text class="s" x="820" y="84" text-anchor="middle">last 20 of this chat</text>
+          <rect class="proc" x="920" y="30" width="160" height="74" rx="10"/><text class="t" x="1000" y="62" text-anchor="middle">Nearest 5</text><text class="s" x="1000" y="84" text-anchor="middle">closest first</text>
+          <path class="ar" d="M180,67 H198" marker-end="url(#a6)"/>
+          <path class="ar" d="M360,67 H378" marker-end="url(#a6)"/>
+          <path class="ar" d="M540,67 H558" marker-end="url(#a6)"/>
+          <path class="ar" d="M720,67 H738" marker-end="url(#a6)"/>
+          <path class="ar" d="M900,67 H918" marker-end="url(#a6)"/>
+          <path class="ar dash" d="M1000,104 V128 H100 V156" marker-end="url(#a6)"/>
+          <rect class="proc" x="20" y="158" width="160" height="74" rx="10"/><text class="t" x="100" y="190" text-anchor="middle">0.85 or closer?</text><text class="s" x="100" y="212" text-anchor="middle">the rest are dropped</text>
+          <rect class="ai" x="200" y="158" width="200" height="74" rx="10"/><text class="t" x="300" y="190" text-anchor="middle">Claude's prompt</text><text class="s" x="300" y="212" text-anchor="middle">day, chat title, the line</text>
+          <rect class="out" x="420" y="158" width="160" height="74" rx="10"/><text class="t" x="500" y="190" text-anchor="middle">Reply</text><text class="s" x="500" y="212" text-anchor="middle">may bring it up</text>
+          <path class="ar" d="M180,195 H198" marker-end="url(#a6)"/>
+          <path class="ar" d="M400,195 H418" marker-end="url(#a6)"/>
+          <text class="note" x="620" y="178">The last 20 messages of this chat are already</text>
+          <text class="note" x="620" y="200">in front of Lifelog, so recall looks further back.</text>
+          <text class="note" x="620" y="232">If anything here fails, Lifelog replies without</text>
+          <text class="note" x="620" y="254">recall instead of failing the message.</text>
+          <text class="note" x="20" y="282">The index walks past other people's rows until it has 5 of yours (pgvector iterative scan, strict order).</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-cut">
+      <h2 class="section-title" id="s-cut">Why 0.85</h2>
+      <p class="lede">Measured on the demo data (4 people, 368 messages): 16 new messages about something said in an older chat, and 11 about something never discussed. Each bar spans the best match each group got.</p>
+      <div class="diagram-container">
+        <svg viewBox="0 0 1100 250" role="img" aria-label="Chart: messages about an older chat had best matches from 0.825 to 0.897; messages about something never discussed had best matches from 0.803 to 0.855. The cut-off at 0.85 keeps 14 of 16 real recalls and lets 1 of 11 strays through.">
+          <text class="pt-lab" x="20" y="36">About an older chat (16 messages)</text>
+          <rect class="bar-on" x="350" y="44" width="662" height="30" rx="6"/>
+          <text class="tick" x="350" y="98">0.825</text><text class="tick" x="1012" y="98" text-anchor="end">0.897</text>
+          <text class="pt-lab" x="20" y="116">Never discussed (11 messages)</text>
+          <rect class="bar-off" x="148" y="124" width="478" height="30" rx="6"/>
+          <text class="tick" x="148" y="178">0.803</text><text class="tick" x="626" y="178" text-anchor="end">0.855</text>
+          <line class="axis" x1="120" y1="200" x2="1040" y2="200"/>
+          <text class="tick" x="120" y="222" text-anchor="middle">0.80</text>
+          <text class="tick" x="304" y="222" text-anchor="middle">0.82</text>
+          <text class="tick" x="488" y="222" text-anchor="middle">0.84</text>
+          <text class="tick" x="672" y="222" text-anchor="middle">0.86</text>
+          <text class="tick" x="856" y="222" text-anchor="middle">0.88</text>
+          <text class="tick" x="1040" y="222" text-anchor="middle">0.90</text>
+          <line class="cut" x1="580" y1="28" x2="580" y2="200"/>
+          <text class="lab" x="590" y="24">cut-off 0.85</text>
+        </svg>
+      </div>
+      <div class="feature-grid" style="margin-top: 1rem">
+        <div class="feature-card">
+          <h3>At 0.85</h3>
+          <ul>
+            <li>14 of 16 real recalls bring back something on topic</li>
+            <li>1 of 11 brings back one stray line</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>One step either way</h3>
+          <ul>
+            <li>0.86 drops the stray, and 2 real recalls with it</li>
+            <li>0.84 adds 11 on-topic lines, and 1 more stray</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>Urdu</h3>
+          <ul>
+            <li>Scores a little lower: 0.837 to 0.872 Urdu to Urdu, 0.825 Urdu to English in a small check</li>
+            <li>So Urdu messages bring things back less often</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-compare">
+      <h2 class="section-title" id="s-compare">Recall and the Search page, side by side</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col"></th><th scope="col">Recall</th><th scope="col">Search page</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Finds</th><td>Older messages with a similar meaning</td><td>Days containing the exact word you type</td></tr>
+            <tr><th scope="row">How</th><td>384-number vectors, cosine distance, HNSW index in pgvector</td><td>Case-insensitive text match over entries, prompt answers and chats</td></tr>
+            <tr><th scope="row">Used by</th><td>Lifelog, before every reply</td><td>You, from the Search page</td></tr>
+            <tr><th scope="row">Limits</th><td>5 at most, 0.85 or closer, older than the last 20 of this chat</td><td>Up to 100 days, 3 snippets each, filter by tag or mood</td></tr>
+            <tr><th scope="row">Languages</th><td>English and Urdu, Urdu a little weaker</td><td>Any, letter for letter</td></tr>
+            <tr><th scope="row">Code</th><td><code>backend/app/recall.py</code></td><td><code>GET /search</code> in <code>main.py</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-run">
+      <h2 class="section-title" id="s-run">Running it</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>The model</h3>
+          <ul>
+            <li><code>intfloat/multilingual-e5-small</code>, about 490 MB</li>
+            <li>Runs inside the backend with ONNX Runtime, no GPU</li>
+            <li>Loads on the first message after a restart: 3 to 8 seconds, about 0.8 GB of RAM</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>The index</h3>
+          <ul>
+            <li>Postgres 16 with the pgvector extension</li>
+            <li><code>recollections.embedding</code> is <code>vector(384)</code></li>
+            <li>HNSW index with <code>vector_cosine_ops</code>: finds near neighbours without comparing every row</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>Private by design</h3>
+          <ul>
+            <li>Embedding happens on Lifelog's own server</li>
+            <li>Deleting a chat or the account deletes its vectors</li>
+            <li>The word search is plain Python today; Postgres full-text search is the upgrade when it gets slow</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="view-person" role="tabpanel" aria-labelledby="tab-person" hidden>
+    <div class="metric-grid">
+      <div class="metric-card"><div class="metric-value">3</div><div class="metric-label">layers kept apart: what was said, what it means, what is kept</div></div>
+      <div class="metric-card"><div class="metric-value">9</div><div class="metric-label">labels for every statement; only 5 of them become memory</div></div>
+      <div class="metric-card"><div class="metric-value">22/22</div><div class="metric-label">test messages labelled right on the real model, English and Roman Urdu</div></div>
+      <div class="metric-card"><div class="metric-value">0</div><div class="metric-label">details pinned on the wrong person in the test set</div></div>
+    </div>
+
+    <section class="section" aria-labelledby="s-idea">
+      <h2 class="section-title" id="s-idea">The idea</h2>
+      <p class="lede">Not everything a person says is a fact about them. A chat mixes real facts with interests, opinions, passing moods, jokes, what-ifs and news about other people. Understanding someone means telling these apart before remembering anything.</p>
+      <div class="diagram-container">
+        <svg viewBox="0 0 1100 250" role="img" aria-label="Three layers: evidence is the exact words, interpretation is the label the model gives, memory is what the code keeps. The model only labels; the code decides; the user can override both.">
+          <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="data" x="20" y="40" width="300" height="110" rx="12"/>
+          <text class="t" x="170" y="80" text-anchor="middle">1. Evidence</text>
+          <text class="s" x="170" y="106" text-anchor="middle">what they actually said,</text>
+          <text class="s" x="170" y="126" text-anchor="middle">kept word for word as a quote</text>
+          <rect class="ai" x="400" y="40" width="300" height="110" rx="12"/>
+          <text class="t" x="550" y="80" text-anchor="middle">2. Interpretation</text>
+          <text class="s" x="550" y="106" text-anchor="middle">what it means: which kind, about whom,</text>
+          <text class="s" x="550" y="126" text-anchor="middle">meant seriously or not (the model)</text>
+          <rect class="out" x="780" y="40" width="300" height="110" rx="12"/>
+          <text class="t" x="930" y="80" text-anchor="middle">3. Memory</text>
+          <text class="s" x="930" y="106" text-anchor="middle">what is worth keeping, how established,</text>
+          <text class="s" x="930" y="126" text-anchor="middle">what changed (the code, not the model)</text>
+          <path class="ar" d="M320,95 H398" marker-end="url(#a7)"/>
+          <path class="ar" d="M700,95 H778" marker-end="url(#a7)"/>
+          <text class="note" x="20" y="190">The model only ever sees the end of one chat, so it labels and never decides how established something is.</text>
+          <text class="note" x="20" y="214">Counting days across chats is the database's job. The person can fix or forget anything from the Memory page.</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-example">
+      <h2 class="section-title" id="s-example">One message, labelled</h2>
+      <p class="lede">A real test run on the model: one message, split into statements, each labelled and sent where it belongs.</p>
+      <p class="lede quote">"Finally hit 175 on deadlift today. Bilal says I'll be on Olympia next year lol. Shoulder still hurts a bit tho. Hira's mid-terms start Monday so tutoring her stats all weekend. Honestly thinking of quitting my job and opening a gym haha. Btw was Nietzsche right about morality?"</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Statement</th><th scope="col">Label</th><th scope="col">Goes to</th></tr></thead>
+          <tbody>
+            <tr><td class="quote">Finally hit 175 on deadlift today.</td><td><span class="pill cat">fact</span> about you, serious</td><td><span class="pill built">kept</span> gym: deadlift 175 PR, old values kept as history</td></tr>
+            <tr><td class="quote">Bilal says I'll be on Olympia next year lol.</td><td><span class="pill cat">joke</span> not serious</td><td><span class="pill not">dropped</span> a joke says nothing about anyone</td></tr>
+            <tr><td class="quote">Shoulder still hurts a bit tho.</td><td><span class="pill cat">temporary</span></td><td><span class="pill partly">the day</span> today's chat and entry, not memory</td></tr>
+            <tr><td class="quote">Hira's mid-terms start Monday</td><td><span class="pill cat">fact</span> about Hira</td><td><span class="pill built">kept</span> under Hira, never under you</td></tr>
+            <tr><td class="quote">so tutoring her stats all weekend.</td><td><span class="pill cat">temporary</span></td><td><span class="pill partly">the day</span></td></tr>
+            <tr><td class="quote">Honestly thinking of quitting my job and opening a gym haha.</td><td><span class="pill cat">goal</span> serious: unclear</td><td><span class="pill not">dropped</span> if it was serious, it will come up again</td></tr>
+            <tr><td class="quote">Btw was Nietzsche right about morality?</td><td><span class="pill cat">question</span></td><td><span class="pill partly">a day</span> counts for philosophy; asking is not believing</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lede" style="margin-top: 1rem">Also queued from the same message: one follow-up question, "How did Hira's mid-terms go?", with the reason shown to you.</p>
+    </section>
+
+    <section class="section" aria-labelledby="s-labels">
+      <h2 class="section-title" id="s-labels">The 9 labels and where each goes</h2>
+      <div class="layers">
+        <div class="layer">
+          <div class="layer-name bg-out">Kept<small>about you, or the person it's about</small></div>
+          <div class="layer-body">
+            <span class="chip"><b>fact</b> true about your life</span>
+            <span class="chip"><b>interest</b> something you do by choice</span>
+            <span class="chip"><b>goal</b> wanted, not done</span>
+            <span class="chip"><b>belief</b> your view, not the truth</span>
+            <span class="chip"><b>preference</b> how you like things</span>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="layer-name bg-proc">The day<small>chat and entry only</small></div>
+          <div class="layer-body">
+            <span class="chip"><b>temporary</b> today's mood, a passing state, a one-off plan</span>
+            <span class="chip"><b>question</b> counts a day for a topic you already have</span>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="layer-name bg-data">Nowhere<small>never about anyone</small></div>
+          <div class="layer-body">
+            <span class="chip"><b>joke</b> banter, sarcasm, exaggeration</span>
+            <span class="chip"><b>hypothetical</b> what-ifs, roleplay, quoted words</span>
+            <span class="chip">anything with <b>serious: unclear</b></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-vs">
+      <h2 class="section-title" id="s-vs">The framework and what Lifelog does today</h2>
+      <p class="lede">Left: the ideas from the framework you wrote. Right: how the memory standard (mem-1.0, <code>docs/memory-standard.md</code>) handles each one now.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Framework idea</th><th scope="col">Lifelog today</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Classify every statement</th><td>9 labels, more than one statement per message. Third-party news uses "about" instead of its own label; unknown seriousness is "unclear" and dropped</td><td><span class="pill built">Built</span></td></tr>
+            <tr><th scope="row">Identify the subject</th><td>Other people get their own entry (Hira, Saad, Daniyal), matched whatever the case of the name, and get no "how's it going" checks</td><td><span class="pill built">Built</span></td></tr>
+            <tr><th scope="row">Evidence apart from interpretation</th><td>Every kept detail stores your exact words, 3+ words long, checked in code against your own messages; Lifelog's words never count</td><td><span class="pill built">Built</span></td></tr>
+            <tr><th scope="row">Jokes and banter</th><td>"joke" label plus a serious flag; laughter beside a big claim means not serious; Roman Urdu banter is in the test set</td><td><span class="pill built">Built</span></td></tr>
+            <tr><th scope="row">Interest ladder</th><td>Counted from days, not guessed: mentioned (under 3 days), recurring (3+), established (3+ over 14 days). No separate "confirmed" step yet</td><td><span class="pill partly">Partly</span></td></tr>
+            <tr><th scope="row">Confidence labels</th><td>Only clearly stated things are kept; strength stands in for "pattern-supported". No explicit / tentative / ambiguous field stored</td><td><span class="pill partly">Partly</span></td></tr>
+            <tr><th scope="row">Change over time</th><td>A new value ends the old one instead of overwriting it ("was 170kg until 17 Oct"); your edit is a correction. Contradictions are not asked about yet</td><td><span class="pill partly">Partly</span></td></tr>
+            <tr><th scope="row">Separate memory filter</th><td>Kept only if a friend would still care in a month; passing moods and steps of a task stay with the day</td><td><span class="pill built">Built</span></td></tr>
+            <tr><th scope="row">Sensitive traits</th><td>Never inferred from what you ask or how you feel (tested). Something sensitive you say outright is stored as said, with no extra handling yet</td><td><span class="pill partly">Partly</span></td></tr>
+            <tr><th scope="row">Inferred personality traits</th><td>Deliberately not stored: Lifelog doesn't psychoanalyse you</td><td><span class="pill built">By choice</span></td></tr>
+            <tr><th scope="row">Scope and sensitivity fields</th><td>Each memory has category, who, quote, date and history, but no scope ("this project only") or sensitivity flag</td><td><span class="pill not">Not yet</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="s-next">
+      <h2 class="section-title" id="s-next">What would make it deeper</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>Confirmed interests</h3>
+          <ul>
+            <li>Turn "Still at it" answers to check-ins into a confirmed step on the ladder</li>
+            <li>Show it on Home and Memory</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>Gentle contradiction checks</h3>
+          <ul>
+            <li>When a new value clashes with an old one, ask once: "In March you said X, still true?"</li>
+            <li>Answer decides change over time or correction</li>
+          </ul>
+        </div>
+        <div class="feature-card">
+          <h3>Sensitive by default</h3>
+          <ul>
+            <li>Flag health and similar details said outright</li>
+            <li>Keep them out of notifications and recall unless you allow it</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+    function show(name, focus) {
+      tabs.forEach(function (t) {
+        var on = t.getAttribute("data-view") === name;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        if (on && focus) t.focus();
+        document.getElementById("view-" + t.getAttribute("data-view")).hidden = !on;
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener("click", function () {
+        show(t.getAttribute("data-view"));
+        try { history.replaceState(null, "", "#" + t.getAttribute("data-view")); } catch (e) {}
+      });
+      t.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        show(next.getAttribute("data-view"), true);
+      });
+    });
+    var asked = location.hash.slice(1);
+    show(["search", "person"].indexOf(asked) >= 0 ? asked : "architecture");
+  })();
+</script>
+</body>
+</html>

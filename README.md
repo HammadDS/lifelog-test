@@ -33,6 +33,10 @@ table first and is deleted once the mail server takes it; a failed send is retri
 - **Notifications**: questions Lifelog asks on its own (follow-ups, quiet-interest checks, a hello after a quiet
   spell, an evening check-in), one a day, each with a one-sentence reason. Answering opens a chat Lifelog starts.
   On Saturdays, one more: a look back at the week, which opens Home's weekly section.
+  Push notifications (Settings, "Notifications on this device"): every 5 minutes the backend runs the triggers and
+  sends each new question to the devices that turned them on, so the question brings you to the app. Android and
+  desktop browsers work as they are; an iPhone needs Lifelog added to the Home Screen first (iOS 16.4+). Push needs
+  HTTPS, or `localhost` on the machine itself. A journal with a passcode shows no journal words in the notification.
 - **Journal**: a page per day with mood, activities, the entry Lifelog writes, prompts, photos, calendar, streak,
   On this day. **Home**: a map of what you've been into lately, a look back over this week or days you pick
   (up to 31), mood patterns, a year of moods.
@@ -73,7 +77,9 @@ own address. Let clients reach `web` only through the proxy (firewall port 3000,
 Without a proxy setting the header, every visitor shows up as one address and they all share one set of IP limits.
 Any `APP_ENV` other than `development` counts as production, and the backend then
 refuses to start without a strong `JWT_SECRET`, an SMTP server, its own `DATABASE_URL` and an `https://` `APP_URL`,
-or with the local-only `CLAUDE_CMD` set. The Whisper model for voice notes (`small`, about 460 MB) is baked
+or with the local-only `CLAUDE_CMD` set.
+Push notifications need `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (`cd backend && uv run python -m app.push keys`);
+without them questions only show in the app. The Whisper model for voice notes (`small`, about 460 MB) is baked
 into the backend image; build with `--build-arg WHISPER_MODEL=base` for a smaller, faster, less accurate one. So is
 the recall model (multilingual-e5-small, about 490 MB); `--build-arg RECALL_MODEL=model_qint8_avx512_vnni.onnx` is a
 quarter of the size (see `app/config.py` first).
@@ -83,6 +89,6 @@ audit, and both image builds.
 ## Layout
 
 - `backend/` FastAPI + SQLAlchemy + Alembic (`migrations/`). `app/auth.py` accounts and sessions, `app/notify.py`
-  the question engine, `app/main.py` everything else, `app/llm.py` the Claude calls.
+  the question engine, `app/push.py` push notifications, `app/main.py` everything else, `app/llm.py` the Claude calls.
 - `web/` Next.js 16 (App Router, Cache Components) + Tailwind. `proxy.ts` session refresh and route guarding,
   `lib/backend.ts` the only place that calls the backend.

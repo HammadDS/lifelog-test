@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Chat" };
 
 export default function Page({ params }: PageProps<"/chat/[id]">) {
   return (
-    <div className="h-full">
+    <div className="h-full bg-raised dark:bg-surface">
       <Suspense fallback={<ChatSkeleton />}>
         <Open params={params} />
       </Suspense>

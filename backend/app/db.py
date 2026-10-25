@@ -39,6 +39,8 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(60))  # what Lifelog calls them
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     checkins_enabled: Mapped[bool] = mapped_column(default=True)  # proactive questions, one a day (see notify.py)
+    gender: Mapped[str | None] = mapped_column(String(12))  # woman | man | None (not said); orders the palettes in Settings
+    palette: Mapped[str | None] = mapped_column(String(20))  # the app's colours (web/lib/palettes.ts); None is Ember
 
 
 class AuthSession(Base):
@@ -238,4 +240,18 @@ class Notification(Base):
     deliver_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # sent as a push notification
+
+
+class PushSubscription(Base):
+    """A browser that shows Lifelog's questions as notifications (push.py). It belongs to the signed-in session, so
+    signing out stops them on that device."""
+
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(2000), unique=True)  # this browser's address at its push service
+    p256dh: Mapped[str] = mapped_column(String(200))  # the browser's keys: what is sent is encrypted to them
+    auth: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

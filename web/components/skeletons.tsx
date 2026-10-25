@@ -28,7 +28,7 @@ export function FormSkeleton() {
       {[0, 1, 2].map((i) => (
         <div key={i} className="space-y-2">
           <div className="h-4 w-40 rounded-full bg-sunken motion-safe:animate-pulse" />
-          <div className="h-12 rounded-full bg-sunken motion-safe:animate-pulse" />
+          <div className="h-11 rounded-[14px] bg-sunken motion-safe:animate-pulse" />
         </div>
       ))}
     </div>

@@ -1,24 +1,40 @@
 "use client";
 
-import { CaretLeft, CaretRight, HandPalm } from "@phosphor-icons/react";
+import {
+  ArrowsClockwise,
+  CaretLeft,
+  CaretRight,
+  HandPalm,
+  Lightbulb,
+  MoonStars,
+  Sparkle,
+  Target,
+  TrendUp,
+  UsersThree,
+  type Icon,
+} from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, useTransition } from "react";
 import Bubble from "@/components/bubble";
 import type { Fact, Interest } from "@/lib/backend";
 import { addDays, dayKey, shortDate } from "@/lib/format";
 import { hue } from "@/lib/hues";
+import { EASE_OUT, SPRING, SPRING_BOUNCY, stagger } from "@/lib/motion";
 import { setInterestStatus } from "../../actions";
 import { DayDots, and, count } from "./parts";
 
-type Note = { id: string; tint: string; body: React.ReactNode };
+type Note = { id: string; body: React.ReactNode };
 
 const slide = {
   enter: (dir: number) => ({ x: dir * 48, opacity: 0 }),
   center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir * -48, opacity: 0 }),
+  exit: (dir: number) => ({ x: dir * -48, opacity: 0, transition: { duration: 0.15, ease: EASE_OUT } }),
 };
 
-/** A few things worth saying out loud, counted from the memory itself, one card at a time. Tap or swipe for the next. */
+/**
+ * A few things worth saying out loud, counted from the memory itself, as Health-style highlight cards: one at a time,
+ * tap or swipe for the next.
+ */
 export default function Noticed({
   interests,
   span,
@@ -30,22 +46,21 @@ export default function Noticed({
   timezone: string;
   today: string;
 }) {
-  const [[at, dir], setAt] = useState([0, 1]);
+  // [card, direction, came from a swipe]: a swipe carries momentum, so only then does the next card settle with a bounce
+  const [[at, dir, flung], setAt] = useState<[number, number, boolean]>([0, 1, false]);
   const notes = notesFrom(interests, span, timezone, today);
   if (notes.length === 0) return null;
 
   const index = Math.min(at, notes.length - 1); // a card can go away, e.g. after "I stopped doing it"
   const note = notes[index];
-  const go = (step: number) => setAt([(index + step + notes.length) % notes.length, step]);
+  const go = (step: number, swiped = false) => setAt([(index + step + notes.length) % notes.length, step, swiped]);
 
   return (
     <section aria-labelledby="noticed-heading">
-      <h2 id="noticed-heading" className="mb-3 font-display text-lg font-semibold tracking-tight">
+      <h2 id="noticed-heading" className="mb-3 text-title-2">
         Things I noticed
       </h2>
-      <div
-        className={`relative flex min-h-[25rem] flex-col overflow-hidden rounded-[24px] p-6 ring-1 transition-colors duration-500 ${note.tint}`}
-      >
+      <div className="card relative flex min-h-[19rem] flex-col overflow-hidden p-5">
         <AnimatePresence mode="popLayout" initial={false} custom={dir}>
           <motion.div
             key={note.id}
@@ -54,13 +69,13 @@ export default function Noticed({
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            transition={flung ? SPRING_BOUNCY : SPRING}
             drag={notes.length > 1 ? "x" : false}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.25}
             onDragEnd={(_, info) => {
-              if (info.offset.x < -60) go(1);
-              else if (info.offset.x > 60) go(-1);
+              if (info.offset.x < -60 || info.velocity.x < -500) go(1, true);
+              else if (info.offset.x > 60 || info.velocity.x > 500) go(-1, true);
             }}
             onTap={(e) => {
               if (notes.length > 1 && !(e.target as Element).closest("button")) go(1);
@@ -71,34 +86,32 @@ export default function Noticed({
             {note.body}
           </motion.div>
         </AnimatePresence>
-
-        {notes.length > 1 && (
-          <div className="mt-6 flex items-center justify-between">
-            <div className="flex items-center">
-              {notes.map((n, i) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => setAt([i, i > index ? 1 : -1])}
-                  aria-label={`Card ${i + 1} of ${notes.length}`}
-                  aria-current={i === index}
-                  className="grid h-6 place-items-center px-1"
-                >
-                  <span className={`block h-1.5 rounded-full bg-ink transition-all ${i === index ? "w-5" : "w-1.5 opacity-25"}`} />
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-1">
-              <Arrow label="Previous" onClick={() => go(-1)}>
-                <CaretLeft size={16} weight="bold" />
-              </Arrow>
-              <Arrow label="Next" onClick={() => go(1)}>
-                <CaretRight size={16} weight="bold" />
-              </Arrow>
-            </div>
-          </div>
-        )}
       </div>
+
+      {notes.length > 1 && (
+        <div className="mt-3 flex items-center justify-between">
+          <button type="button" aria-label="Previous" title="Previous" onClick={() => go(-1)} className="icon-btn size-8">
+            <CaretLeft size={15} weight="bold" />
+          </button>
+          <div className="flex items-center">
+            {notes.map((n, i) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => setAt([i, i > index ? 1 : -1, false])}
+                aria-label={`Card ${i + 1} of ${notes.length}`}
+                aria-current={i === index}
+                className="grid size-6 place-items-center"
+              >
+                <span className={`block size-[7px] rounded-full bg-ink transition-opacity ${i === index ? "" : "opacity-25"}`} />
+              </button>
+            ))}
+          </div>
+          <button type="button" aria-label="Next" title="Next" onClick={() => go(1)} className="icon-btn size-8">
+            <CaretRight size={15} weight="bold" />
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -115,22 +128,19 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
 
   const [top, next] = byDays(things);
   if (top && top.days.length > 1) {
-    const colors = hue(top.name);
     notes.push({
       id: "top",
-      tint: colors.card,
       body: (
         <>
-          <Label className={colors.label}>On your mind most</Label>
-          <p className="mt-5 flex items-end gap-2">
-            <Big>{top.days.length}</Big>
-            <span className="pb-1.5 text-ink-soft">days</span>
-          </p>
+          <Label icon={TrendUp} className="text-sys-blue">
+            On your mind most
+          </Label>
+          <Stat n={top.days.length} unit="days" />
           <Line>
             You&apos;ve brought up <b className="font-semibold">{top.name}</b> on {top.days.length} days since {since(top)}
             {next && next.days.length < top.days.length ? ", more than anything else." : "."}
           </Line>
-          <div className={`mt-auto pt-6 ${colors.label}`}>
+          <div className={`mt-auto pt-6 ${hue(top.name).label}`}>
             <DayDots days={top.days} span={span} />
           </div>
         </>
@@ -143,7 +153,6 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
     .filter((c) => c.before.length > 0)
     .sort((a, b) => b.before.length - a.before.length)[0];
   if (changed) {
-    const colors = hue(changed.about.name);
     const steps = [
       ...[...changed.before]
         .sort((a, b) => a.valid_to.localeCompare(b.valid_to))
@@ -153,20 +162,21 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
     ];
     notes.push({
       id: "changed",
-      tint: colors.card,
       body: (
         <>
-          <Label className={colors.label}>What changed most</Label>
+          <Label icon={ArrowsClockwise} className="text-sys-indigo">
+            What changed most
+          </Label>
           <Line>
             Your <b className="font-semibold">{changed.fact.key}</b> ({changed.about.name}) has changed{" "}
             {changed.before.length === 1 ? "once" : `${changed.before.length} times`}.
           </Line>
-          <ol className={`relative mt-auto space-y-3 pt-6 pl-6 ${colors.label}`}>
+          <ol className={`relative mt-auto space-y-3 pt-6 pl-6 ${hue(changed.about.name).label}`}>
             <motion.span
               aria-hidden
               initial={{ scaleY: 0 }}
               animate={{ scaleY: 1 }}
-              transition={{ duration: 0.6, delay: 0.15 }}
+              transition={{ duration: 0.25, delay: 0.15, ease: EASE_OUT }}
               className="absolute bottom-2 left-[5px] top-8 w-px origin-top bg-current opacity-30"
             />
             {steps.map((s, i) => (
@@ -174,14 +184,12 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
                 key={s.id}
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 + i * 0.12 }}
+                transition={{ duration: 0.25, delay: 0.15 + stagger(i), ease: EASE_OUT }}
                 className="relative"
               >
                 <span className={`absolute -left-6 top-1.5 size-[11px] rounded-full bg-current ${s.now ? "" : "opacity-40"}`} />
-                <p className={`leading-snug ${s.now ? "line-clamp-2 font-display text-lg font-semibold text-ink" : "line-clamp-1 text-sm text-ink-soft"}`}>
-                  {s.value}
-                </p>
-                <p className="text-xs text-ink-faint">{s.when}</p>
+                <p className={s.now ? "line-clamp-2 text-title-3 text-ink" : "line-clamp-1 text-subhead text-ink-soft"}>{s.value}</p>
+                <p className="text-caption text-ink-faint">{s.when}</p>
               </motion.li>
             ))}
           </ol>
@@ -195,12 +203,13 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
   if (goal) {
     notes.push({
       id: "goal",
-      tint: "bg-accent-soft ring-accent/20",
       body: (
         <>
-          <Label className="text-accent-soft-ink">Something you&apos;re aiming for</Label>
-          <p className="mt-5 font-display text-3xl font-semibold leading-tight tracking-tight">{goal.fact.value}</p>
-          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+          <Label icon={Target} className="text-sys-green">
+            Something you&apos;re aiming for
+          </Label>
+          <p className="mt-3 text-title-2">{goal.fact.value}</p>
+          <p className="mt-3 flex flex-wrap items-center gap-2 text-subhead text-ink-soft">
             <span className={`rounded-full px-2.5 py-0.5 font-medium ${hue(goal.about.name).chip}`}>{goal.about.name}</span>
             {goals.length > 1 && `One of ${count(goals.length, "goal")} you've told me about.`}
           </p>
@@ -216,22 +225,23 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
     const relation = person.facts.find((f) => f.key === "relation");
     notes.push({
       id: "person",
-      tint: colors.card,
       body: (
         <>
-          <Label className={colors.label}>{people.length > 1 ? "Who comes up most" : "Someone in your life"}</Label>
-          <div className="mt-5 flex items-center gap-4">
+          <Label icon={UsersThree} className="text-sys-pink">
+            {people.length > 1 ? "Who comes up most" : "Someone in your life"}
+          </Label>
+          <div className="mt-4 flex items-center gap-4">
             <motion.span
-              initial={{ scale: 0.6, opacity: 0 }}
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 300, damping: 18, delay: 0.1 }}
-              className={`grid size-16 shrink-0 place-items-center rounded-full font-display text-3xl font-semibold ${colors.chip}`}
+              transition={{ ...SPRING, delay: 0.1 }}
+              className={`grid size-14 shrink-0 place-items-center rounded-full text-title-2 ${colors.chip}`}
             >
               {person.name[0].toUpperCase()}
             </motion.span>
             <div>
-              <p className="font-display text-3xl font-semibold tracking-tight">{person.name}</p>
-              {relation && <p className="text-sm text-ink-soft">Your {relation.value}</p>}
+              <p className="text-title-1">{person.name}</p>
+              {relation && <p className="text-subhead text-ink-soft">Your {relation.value}</p>}
             </div>
           </div>
           <Line>
@@ -253,14 +263,12 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
     const [mostlyAbout] = byCount(beliefs.map((b) => b.about.name));
     notes.push({
       id: "belief",
-      tint: "bg-raised ring-line",
       body: (
         <>
-          <Label className="text-ink-soft">What you believe</Label>
-          <p className="mt-5 flex items-end gap-2">
-            <Big>{beliefs.length}</Big>
-            <span className="pb-1.5 text-ink-soft">{beliefs.length === 1 ? "belief" : "beliefs"}</span>
-          </p>
+          <Label icon={Lightbulb} className="text-sys-purple">
+            What you believe
+          </Label>
+          <Stat n={beliefs.length} unit={beliefs.length === 1 ? "belief" : "beliefs"} />
           <Line>
             {beliefs.length === 1
               ? "You've told me one thing you believe."
@@ -278,25 +286,26 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
   if (fresh.length > 0 && fresh.length < live.length) {
     notes.push({
       id: "new",
-      tint: "bg-sunken ring-line",
       body: (
         <>
-          <Label className="text-ink-soft">New this week</Label>
+          <Label icon={Sparkle} className="text-sys-teal">
+            New this week
+          </Label>
           <Line>This week, for the first time, you told me about:</Line>
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {fresh.map((i, n) => (
               <motion.span
                 key={i.id}
-                initial={{ scale: 0.6, opacity: 0 }}
+                initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.1 + n * 0.08 }}
-                className={`rounded-full px-4 py-2 text-[15px] font-medium ${hue(i.name).chip}`}
+                transition={{ ...SPRING, delay: 0.1 + stagger(n) }}
+                className={`rounded-full px-3 py-1.5 text-subhead font-medium ${hue(i.name).chip}`}
               >
                 {i.name}
               </motion.span>
             ))}
           </div>
-          <p className="mt-auto pt-6 text-sm text-ink-soft">
+          <p className="mt-auto pt-6 text-footnote text-ink-faint">
             First mentioned on {and([...new Set(fresh.map((i) => i.first_seen).sort().map((d) => shortDate(d, timezone)))])}.
           </p>
         </>
@@ -308,11 +317,7 @@ function notesFrom(interests: Interest[], span: string[], timezone: string, toda
     .filter((i) => i.status === "fading" || dayKey(i.last_mentioned, timezone) <= addDays(today, -7))
     .sort((a, b) => a.last_mentioned.localeCompare(b.last_mentioned))[0];
   if (quiet) {
-    notes.push({
-      id: "quiet",
-      tint: "bg-sunken ring-line",
-      body: <Quiet interest={quiet} timezone={timezone} />,
-    });
+    notes.push({ id: "quiet", body: <Quiet interest={quiet} timezone={timezone} /> });
   }
 
   return notes;
@@ -329,7 +334,9 @@ function Quiet({ interest, timezone }: { interest: Interest; timezone: string })
   const [error, setError] = useState<string | null>(null);
   return (
     <>
-      <Label className="text-ink-soft">Gone quiet</Label>
+      <Label icon={MoonStars} className="text-sys-gray">
+        Gone quiet
+      </Label>
       <Line>
         You haven&apos;t mentioned <b className="font-semibold">{interest.name}</b> since {shortDate(interest.last_mentioned, timezone)}.
         Still doing it? If not, tell me and I&apos;ll stop asking about it.
@@ -344,13 +351,13 @@ function Quiet({ interest, timezone }: { interest: Interest; timezone: string })
               setError(result.ok ? null : result.error);
             })
           }
-          className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition active:scale-[0.98] disabled:opacity-60"
+          className="btn btn-tinted btn-sm"
         >
-          <HandPalm size={16} aria-hidden />
+          <HandPalm size={17} aria-hidden />
           I stopped doing it
         </button>
         {error && (
-          <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">
+          <p role="alert" className="mt-3 text-footnote text-danger">
             {error}
           </p>
         )}
@@ -363,34 +370,31 @@ function Quote({ fact, timezone }: { fact: Fact; timezone: string }) {
   if (!fact.quote) return null;
   return (
     <div className="mt-auto flex flex-col gap-1.5 pt-6">
-      <p className="self-end text-xs text-ink-faint">You, on {shortDate(fact.learned_at, timezone)}</p>
+      <p className="self-end text-caption text-ink-faint">You, on {shortDate(fact.learned_at, timezone)}</p>
       <Bubble role="user">{fact.quote}</Bubble>
     </div>
   );
 }
 
-function Label({ className, children }: { className: string; children: React.ReactNode }) {
-  return <p className={`text-sm font-medium ${className}`}>{children}</p>;
+/** The card's coloured header line: a glyph and the kind of highlight, in one system colour. */
+function Label({ icon: Glyph, className, children }: { icon: Icon; className: string; children: React.ReactNode }) {
+  return (
+    <p className={`flex items-center gap-1.5 text-subhead font-semibold ${className}`}>
+      <Glyph size={18} weight="fill" aria-hidden />
+      {children}
+    </p>
+  );
 }
 
-function Big({ children }: { children: React.ReactNode }) {
-  return <span className="font-display text-7xl font-semibold leading-none tracking-tight tabular-nums">{children}</span>;
+function Stat({ n, unit }: { n: number; unit: string }) {
+  return (
+    <p className="mt-3 flex items-baseline gap-1.5">
+      <span className="text-title-1 tabular-nums">{n}</span>
+      <span className="text-subhead font-semibold text-ink-faint">{unit}</span>
+    </p>
+  );
 }
 
 function Line({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 max-w-[40ch] text-lg leading-snug text-ink">{children}</p>;
-}
-
-function Arrow({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="grid size-9 place-items-center rounded-full text-ink-soft ring-1 ring-black/10 transition hover:bg-black/5 hover:text-ink active:scale-95 dark:ring-white/15 dark:hover:bg-white/10"
-    >
-      {children}
-    </button>
-  );
+  return <p className="mt-2 max-w-[40ch] text-body text-ink">{children}</p>;
 }

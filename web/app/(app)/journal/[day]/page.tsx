@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import OnThisDay from "@/components/on-this-day";
+import PageHeader from "@/components/page-header";
 import { MemorySkeleton } from "@/components/skeletons";
 import { read, type Day, type Me, type Memory } from "@/lib/backend";
 import { addDays, longDay, todayIn } from "@/lib/format";
@@ -14,8 +15,14 @@ export const metadata: Metadata = { title: "Journal" };
 
 export default function Page({ params }: PageProps<"/journal/[day]">) {
   return (
-    <main className="mx-auto max-w-4xl px-5 py-8 md:px-8 md:py-12">
-      <Suspense fallback={<MemorySkeleton />}>
+    <main>
+      <Suspense
+        fallback={
+          <div className="page pt-24">
+            <MemorySkeleton />
+          </div>
+        }
+      >
         <DayPage params={params} />
       </Suspense>
     </main>
@@ -41,38 +48,28 @@ async function DayPage({ params }: { params: Promise<{ day: string }> }) {
 
   return (
     <>
-      <header className="mb-8 flex items-start justify-between gap-4">
-        <div>
-          <Link href="/journal" className="text-sm font-medium text-ink-soft hover:text-ink">
-            Journal
-          </Link>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight md:text-4xl">
-            {day === today ? "Today" : longDay(day)}
-          </h1>
-          {day === today && <p className="mt-1 text-ink-soft">{longDay(day)}</p>}
-        </div>
-        <nav aria-label="Other days" className="flex gap-1">
-          <Link
-            href={`/journal/${prev}`}
-            aria-label="Previous day"
-            className="grid size-10 place-items-center rounded-full ring-1 ring-line transition hover:bg-raised"
-          >
-            <CaretLeft size={18} />
-          </Link>
-          {next <= today && (
-            <Link
-              href={`/journal/${next}`}
-              aria-label="Next day"
-              className="grid size-10 place-items-center rounded-full ring-1 ring-line transition hover:bg-raised"
-            >
-              <CaretRight size={18} />
+      <PageHeader
+        title={day === today ? "Today" : longDay(day)}
+        subtitle={day === today ? longDay(day) : undefined}
+        back={{ href: "/journal", label: "Journal" }}
+        actions={
+          <nav aria-label="Other days" className="flex gap-2">
+            <Link href={`/journal/${prev}`} aria-label="Previous day" className="icon-btn">
+              <CaretLeft size={18} weight="bold" />
             </Link>
-          )}
-        </nav>
-      </header>
-      {/* key: a fresh view per day, so state from one day never leaks into the next */}
-      <DayView key={day} entry={entry ?? empty} timezone={timezone} isToday={day === today} />
-      <OnThisDay memories={memories ?? []} />
+            {next <= today && (
+              <Link href={`/journal/${next}`} aria-label="Next day" className="icon-btn">
+                <CaretRight size={18} weight="bold" />
+              </Link>
+            )}
+          </nav>
+        }
+      />
+      <div className="page space-y-8 pb-8">
+        {/* key: a fresh view per day, so state from one day never leaks into the next */}
+        <DayView key={day} entry={entry ?? empty} timezone={timezone} isToday={day === today} />
+        <OnThisDay memories={memories ?? []} />
+      </div>
     </>
   );
 }

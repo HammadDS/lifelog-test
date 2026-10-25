@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { endSession, setUnlock, write, type ChatSummary, type Day, type Photo, type Prompts, type Reflection } from "@/lib/backend";
+import { isPalette } from "@/lib/palettes";
 
 // Anyone can POST to a Server Action, so every input is checked here as well as in the backend.
 
@@ -86,12 +87,47 @@ export async function markNoticesRead(): Promise<Result> {
   return change("/notifications/read", "POST");
 }
 
+// --- push notifications (lib/push.ts) ---
+
+const PUSH_OFF = "Couldn't change notifications. Try again.";
+const isEndpoint = (v: unknown): v is string => isText(v, 2000) && v.startsWith("https://");
+
+/** Notifications on for this device: `sub` is PushSubscription.toJSON(). */
+export async function savePush(sub: unknown): Promise<Result> {
+  const { endpoint, keys } = (sub ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  const p256dh = keys?.p256dh;
+  const auth = keys?.auth;
+  if (!isEndpoint(endpoint) || !isText(p256dh, 200) || !isText(auth, 100)) return { ok: false, error: PUSH_OFF };
+  return attempt(async () => {
+    const res = await write("/push/subscriptions", "POST", { endpoint, keys: { p256dh, auth } });
+    return res.ok ? { ok: true } : { ok: false, error: PUSH_OFF };
+  });
+}
+
+export async function removePush(endpoint: unknown): Promise<Result> {
+  if (!isEndpoint(endpoint)) return { ok: false, error: PUSH_OFF };
+  return attempt(async () => {
+    const res = await write("/push/subscriptions", "DELETE", { endpoint });
+    return res.ok ? { ok: true } : { ok: false, error: PUSH_OFF };
+  });
+}
+
 export async function saveSettings(input: {
   name?: unknown;
   timezone?: unknown;
   checkins_enabled?: unknown;
+  gender?: unknown;
+  palette?: unknown;
 }): Promise<Result> {
   const body: Record<string, string | boolean> = {};
+  if (input.gender !== undefined) {
+    if (input.gender !== "" && input.gender !== "woman" && input.gender !== "man") return { ok: false, error: "Pick one of the options." };
+    body.gender = input.gender;
+  }
+  if (input.palette !== undefined) {
+    if (!isPalette(input.palette)) return { ok: false, error: "Pick one of the palettes." };
+    body.palette = input.palette;
+  }
   if (input.name !== undefined) {
     if (typeof input.name !== "string" || input.name.length > 60) return { ok: false, error: "Names are up to 60 characters." };
     body.name = input.name;

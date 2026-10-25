@@ -29,7 +29,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app import auth, config, llm, mail, notify, recall, voice
+from app import auth, config, llm, mail, notify, push, recall, voice
 from app.auth import any_user, confirm_password, current_user
 from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Mention,
                     Notification, OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
@@ -66,16 +66,17 @@ REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 
 
 
-async def _deliver_mail() -> None:
-    """Every minute, sends what a mail server outage or a restart left in the outbox."""
-    # ponytail: an in-process loop is the mail worker (SKIP LOCKED makes several safe); move it to a real worker or the
-    # mail provider's API with its own retries when there is a lot of mail
+async def _every(seconds: int, job, what: str) -> None:
+    """Runs a job in the background forever: mail.deliver sends what a mail server outage or a restart left in the
+    outbox, push.deliver runs the question triggers and pushes new questions."""
+    # ponytail: an in-process loop is the worker (SKIP LOCKED makes several safe); move it to a real worker or the
+    # provider's API with its own retries when there is a lot to send
     while True:
-        await asyncio.sleep(mail.RETRY_EVERY)
+        await asyncio.sleep(seconds)
         try:
-            await run_in_threadpool(mail.deliver)
+            await run_in_threadpool(job)
         except Exception:
-            log.exception("email delivery run failed")
+            log.exception("%s run failed", what)
 
 
 @asynccontextmanager
@@ -85,9 +86,11 @@ async def lifespan(app: FastAPI):
     # ponytail: one process, since the rate limiter lives in its memory, so about THREADS slow calls still fill it.
     # Upgrade path: a Redis limiter, then several workers, then Whisper as its own service.
     anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
-    task = asyncio.create_task(_deliver_mail())
+    tasks = [asyncio.create_task(_every(mail.RETRY_EVERY, mail.deliver, "email delivery")),
+             asyncio.create_task(_every(push.EVERY, push.deliver, "push"))]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 # Schema changes go through Alembic (backend/migrations); the app never creates tables itself.
@@ -95,6 +98,7 @@ app = FastAPI(title="Lifelog API", docs_url=None if config.PRODUCTION else "/doc
               openapi_url=None if config.PRODUCTION else "/openapi.json", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(notify.router)
+app.include_router(push.router)
 # Counts the bytes as they arrive and answers 413 once past the limit, so a chunked body (no content-length) can't
 # fill memory before anything checks it. Photos and voice notes raise it on their own routes, see _allow_body.
 app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_BODY_BYTES)
@@ -150,10 +154,16 @@ class TitleIn(BaseModel):
     title: str = Field(min_length=1, max_length=80)
 
 
+# The colour palettes in web/lib/palettes.ts: the five favourite colours of men, then of women, in colour surveys.
+PALETTES = ("navy", "forest", "graphite", "crimson", "ember", "sky", "lavender", "sage", "rose", "berry")
+
+
 class MeIn(BaseModel):
     name: str | None = Field(default=None, max_length=60)
     timezone: str | None = Field(default=None, max_length=64)
     checkins_enabled: bool | None = None
+    gender: Literal["woman", "man", ""] | None = None  # "" means not saying
+    palette: Literal[PALETTES] | None = None  # type: ignore[valid-type]
 
 
 class PinIn(BaseModel):
@@ -223,6 +233,8 @@ def me(user_id: int = Depends(current_user)):
         "name": user.name,
         "timezone": user.timezone,
         "checkins_enabled": user.checkins_enabled,
+        "gender": user.gender,
+        "palette": user.palette or "ember",
         "pin_enabled": pin_enabled,
         "created_at": user.created_at,
         "stats": {"conversations": conversations, "messages": messages, "interests": interests},
@@ -241,7 +253,9 @@ def update_me(body: MeIn, user_id: int = Depends(current_user)):
         user = s.get(User, user_id)
         if "name" in changes:
             user.name = (changes["name"] or "").strip() or None
-        for field in ("timezone", "checkins_enabled"):
+        if "gender" in changes:
+            user.gender = changes["gender"] or None
+        for field in ("timezone", "checkins_enabled", "palette"):
             if changes.get(field) is not None:
                 setattr(user, field, changes[field])
     return me(user_id)

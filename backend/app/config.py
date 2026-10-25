@@ -30,6 +30,11 @@ SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 EMAIL_FROM = os.environ.get("EMAIL_FROM", "Lifelog <hello@lifelog.app>")
 
+# Push notifications (push.py). Unset: no push, questions only show in the app. New pair: python -m app.push keys
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:hello@lifelog.app")  # who push services contact about problems
+
 CLAUDE_CMD = os.environ.get("CLAUDE_CMD")  # local dev only, see llm.py
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # voice notes, see voice.py; "base" is faster, less accurate
 # Recall from old chats, see recall.py: which ONNX build of multilingual-e5-small to run (470 MB).

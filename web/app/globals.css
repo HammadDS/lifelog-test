@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
 /*
-  Lifelog design tokens.
-  Neutrals: warm stone. Accent: one tangerine, used for actions and the user's own bubbles.
-  Interest colors (lib/hues.ts) are categorical data colors, not accents.
-  Shape rule: controls (buttons, inputs, chips, tabs) are full pills; surfaces (cards, bubbles, panels) are 24px.
+  Lifelog design tokens, Apple style: iOS system colours, text styles and materials.
+  Neutrals: the iOS grouped-list greys (true black in dark mode), untinted. Accent: one tint colour from the palette
+  (Settings > Colours) for actions, selection and the user's own bubbles.
+  Interest colours (lib/hues.ts) are categorical data colours, not accents.
+  Shape rule: controls (buttons, fields, segmented controls, the tab bar) are capsules; surfaces (cards, grouped
+  lists, bubbles, panels) are 24px. Rows inside a grouped list are split by inset hairlines, never boxed one by one.
 */
 
 /* dark: follows the theme picked in Settings (html[data-theme], set before paint in app/layout.tsx),
@@ -22,31 +24,196 @@
 
 :root {
   color-scheme: light;
-  --surface: #fafaf9;
+  /* systemGroupedBackground, and the white cards that sit on it */
+  --surface: #f2f2f7;
   --surface-raised: #ffffff;
-  --surface-sunken: #f1efed;
-  --ink: #1c1917;
-  --ink-soft: #57534e;
-  --ink-faint: #736c66;
-  --line: #e7e5e4;
+  /* tertiarySystemFill: fields, segmented tracks, pressed rows, skeletons; the stronger one for chips on white */
+  --surface-sunken: rgb(118 118 128 / 0.12);
+  --fill-strong: rgb(120 120 128 / 0.2);
+  /* label, secondaryLabel, tertiaryLabel: a touch darker than Apple's so small text keeps 4.5:1 */
+  --ink: #000000;
+  --ink-soft: rgb(60 60 67 / 0.85);
+  --ink-faint: rgb(60 60 67 / 0.7);
+  /* separator */
+  --line: rgb(60 60 67 / 0.22);
   --accent: #c2410c;
   --accent-ink: #ffffff;
   --accent-soft: #ffedd5;
   --accent-soft-ink: #7c2d12;
+  /* The selected segment of a segmented control */
+  --segment-on: #ffffff;
+  /* Cards need no edge on the grey ground. Floating things (menus, dialogs, the tab bar) get one soft shadow. */
+  --card-shadow: none;
+  --float-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 8px 32px rgb(0 0 0 / 0.12);
+  /* Materials: translucent chrome that content scrolls under */
+  --material: rgb(250 250 252 / 0.78);
+  /* iOS system colours, for icon tiles, status and destructive actions */
+  --sys-red: #ff3b30;
+  --sys-orange: #ff9500;
+  --sys-yellow: #ffcc00;
+  --sys-green: #34c759;
+  --sys-mint: #00c7be;
+  --sys-teal: #30b0c7;
+  --sys-cyan: #32ade6;
+  --sys-blue: #007aff;
+  --sys-indigo: #5856d6;
+  --sys-purple: #af52de;
+  --sys-pink: #ff2d55;
+  --sys-brown: #a2845e;
+  --sys-gray: #8e8e93;
+  /* Destructive text that must read on white at 4.5:1 */
+  --danger: #d70015;
 
   @variant dark {
     color-scheme: dark;
-    --surface: #0f0d0c;
-    --surface-raised: #1c1917;
-    --surface-sunken: #171412;
-    --ink: #f5f5f4;
-    --ink-soft: #d6d3d1;
-    --ink-faint: #a8a29e;
-    --line: #2c2724;
+    --surface: #000000;
+    --surface-raised: #1c1c1e;
+    --surface-sunken: rgb(118 118 128 / 0.24);
+    --fill-strong: rgb(120 120 128 / 0.36);
+    --ink: #ffffff;
+    --ink-soft: rgb(235 235 245 / 0.8);
+    --ink-faint: rgb(235 235 245 / 0.62);
+    --line: rgb(84 84 88 / 0.65);
     --accent: #fb923c;
     --accent-ink: #1c1917;
     --accent-soft: rgb(251 146 60 / 0.14);
     --accent-soft-ink: #fed7aa;
+    --segment-on: #636366;
+    --float-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 8px 32px rgb(0 0 0 / 0.5);
+    --material: rgb(37 37 40 / 0.72);
+    --sys-red: #ff453a;
+    --sys-orange: #ff9f0a;
+    --sys-yellow: #ffd60a;
+    --sys-green: #30d158;
+    --sys-mint: #63e6e2;
+    --sys-teal: #40c8e0;
+    --sys-cyan: #64d2ff;
+    --sys-blue: #0a84ff;
+    --sys-indigo: #5e5ce6;
+    --sys-purple: #bf5af2;
+    --sys-pink: #ff375f;
+    --sys-brown: #ac8e68;
+    --sys-gray: #98989d;
+    --danger: #ff453a;
+  }
+}
+
+/* Colour palettes (Settings > Colours, lib/palettes.ts): html[data-palette] swaps the tint. No attribute is Ember.
+   Every palette shares the neutrals above. Every light accent holds at least 4.5:1 against its own text. */
+:root[data-palette="navy"] {
+  --accent: #1d4ed8;
+  --accent-ink: #ffffff;
+  --accent-soft: #dbeafe;
+  --accent-soft-ink: #1e3a8a;
+  @variant dark {
+    --accent: #60a5fa;
+    --accent-ink: #0b1120;
+    --accent-soft: rgb(96 165 250 / 0.15);
+    --accent-soft-ink: #bfdbfe;
+  }
+}
+
+:root[data-palette="forest"] {
+  --accent: #047857;
+  --accent-ink: #ffffff;
+  --accent-soft: #d1fae5;
+  --accent-soft-ink: #064e3b;
+  @variant dark {
+    --accent: #34d399;
+    --accent-ink: #052e22;
+    --accent-soft: rgb(52 211 153 / 0.14);
+    --accent-soft-ink: #a7f3d0;
+  }
+}
+
+:root[data-palette="graphite"] {
+  --accent: #18181b;
+  --accent-ink: #fafafa;
+  --accent-soft: #e4e4e7;
+  --accent-soft-ink: #18181b;
+  @variant dark {
+    --accent: #f4f4f5;
+    --accent-ink: #18181b;
+    --accent-soft: rgb(244 244 245 / 0.1);
+    --accent-soft-ink: #e4e4e7;
+  }
+}
+
+:root[data-palette="crimson"] {
+  --accent: #991b1b;
+  --accent-ink: #ffffff;
+  --accent-soft: #fee2e2;
+  --accent-soft-ink: #7f1d1d;
+  @variant dark {
+    --accent: #f87171;
+    --accent-ink: #1f0a0a;
+    --accent-soft: rgb(248 113 113 / 0.14);
+    --accent-soft-ink: #fecaca;
+  }
+}
+
+:root[data-palette="sky"] {
+  --accent: #0369a1;
+  --accent-ink: #ffffff;
+  --accent-soft: #e0f2fe;
+  --accent-soft-ink: #0c4a6e;
+  @variant dark {
+    --accent: #38bdf8;
+    --accent-ink: #04121c;
+    --accent-soft: rgb(56 189 248 / 0.14);
+    --accent-soft-ink: #bae6fd;
+  }
+}
+
+:root[data-palette="lavender"] {
+  --accent: #7c3aed;
+  --accent-ink: #ffffff;
+  --accent-soft: #ede9fe;
+  --accent-soft-ink: #4c1d95;
+  @variant dark {
+    --accent: #a78bfa;
+    --accent-ink: #160c2b;
+    --accent-soft: rgb(167 139 250 / 0.16);
+    --accent-soft-ink: #ddd6fe;
+  }
+}
+
+:root[data-palette="sage"] {
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --accent-soft: #ccfbf1;
+  --accent-soft-ink: #134e4a;
+  @variant dark {
+    --accent: #2dd4bf;
+    --accent-ink: #04201d;
+    --accent-soft: rgb(45 212 191 / 0.14);
+    --accent-soft-ink: #99f6e4;
+  }
+}
+
+:root[data-palette="rose"] {
+  --accent: #be185d;
+  --accent-ink: #ffffff;
+  --accent-soft: #fce7f3;
+  --accent-soft-ink: #831843;
+  @variant dark {
+    --accent: #f472b6;
+    --accent-ink: #2a0716;
+    --accent-soft: rgb(244 114 182 / 0.15);
+    --accent-soft-ink: #fbcfe8;
+  }
+}
+
+:root[data-palette="berry"] {
+  --accent: #be123c;
+  --accent-ink: #ffffff;
+  --accent-soft: #ffe4e6;
+  --accent-soft-ink: #881337;
+  @variant dark {
+    --accent: #fb7185;
+    --accent-ink: #2a0710;
+    --accent-soft: rgb(251 113 133 / 0.15);
+    --accent-soft-ink: #fecdd3;
   }
 }
 
@@ -54,6 +221,7 @@
   --color-surface: var(--surface);
   --color-raised: var(--surface-raised);
   --color-sunken: var(--surface-sunken);
+  --color-fill-strong: var(--fill-strong);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-ink-faint: var(--ink-faint);
@@ -62,21 +230,365 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-accent-soft-ink: var(--accent-soft-ink);
-  --font-sans: var(--font-geist-sans);
-  --font-display: var(--font-outfit);
+  --color-danger: var(--danger);
+  --color-sys-red: var(--sys-red);
+  --color-sys-orange: var(--sys-orange);
+  --color-sys-yellow: var(--sys-yellow);
+  --color-sys-green: var(--sys-green);
+  --color-sys-mint: var(--sys-mint);
+  --color-sys-teal: var(--sys-teal);
+  --color-sys-cyan: var(--sys-cyan);
+  --color-sys-blue: var(--sys-blue);
+  --color-sys-indigo: var(--sys-indigo);
+  --color-sys-purple: var(--sys-purple);
+  --color-sys-pink: var(--sys-pink);
+  --color-sys-brown: var(--sys-brown);
+  --color-sys-gray: var(--sys-gray);
+  /* The system font: SF Pro on Apple devices, Inter (loaded in layout.tsx) everywhere else. One family, as on iOS. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-inter), "Segoe UI", Roboto, system-ui, sans-serif;
+  --shadow-card: var(--card-shadow);
+  --shadow-float: var(--float-shadow);
+}
+
+/* iOS text styles (text-large-title, text-title-1 ... text-caption-2): size, leading, tracking and weight as a set.
+   Tracking tightens as type grows; leading tightens too. Long reading text adds leading-relaxed. */
+@theme {
+  --text-large-title: 2.125rem;
+  --text-large-title--line-height: 1.2;
+  --text-large-title--letter-spacing: -0.022em;
+  --text-large-title--font-weight: 700;
+  --text-title-1: 1.75rem;
+  --text-title-1--line-height: 1.2;
+  --text-title-1--letter-spacing: -0.02em;
+  --text-title-1--font-weight: 700;
+  --text-title-2: 1.375rem;
+  --text-title-2--line-height: 1.27;
+  --text-title-2--letter-spacing: -0.018em;
+  --text-title-2--font-weight: 700;
+  --text-title-3: 1.25rem;
+  --text-title-3--line-height: 1.25;
+  --text-title-3--letter-spacing: -0.016em;
+  --text-title-3--font-weight: 600;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.3;
+  --text-headline--letter-spacing: -0.013em;
+  --text-headline--font-weight: 600;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.3;
+  --text-body--letter-spacing: -0.013em;
+  --text-callout: 1rem;
+  --text-callout--line-height: 1.31;
+  --text-callout--letter-spacing: -0.01em;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.33;
+  --text-subhead--letter-spacing: -0.008em;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.38;
+  --text-footnote--letter-spacing: -0.004em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.33;
+  --text-caption-2: 0.6875rem;
+  --text-caption-2--line-height: 1.2;
+  --text-caption-2--letter-spacing: 0.006em;
+}
+
+/* Motion curves (Emil Kowalski's): a strong ease-out for anything entering or answering a press, ease-in-out for
+   things moving on screen, the iOS drawer curve for sheets. Every `transition` class uses the ease-out by default.
+   lib/motion.ts holds the same curves for Motion. */
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 body {
   background: var(--surface);
   color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  letter-spacing: -0.013em;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* Feel like an app on a phone: no grey flash on tap, no font inflation in landscape, no page bounce behind the app. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+/* The page runs edge to edge (viewport-fit=cover in layout.tsx), so content steps clear of a side notch. */
+body {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+/* Taps fire at once instead of waiting to see if it's a double-tap, and holding a control doesn't select its label. */
+button,
+a,
+label,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+button,
+[role="button"],
+[role="tab"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* In the base layer, so a control that draws its own focus state (outline-none plus a ring) can opt out. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 ::selection {
   background: var(--accent-soft);
   color: var(--accent-soft-ink);
+}
+
+/* ---- Shared building blocks: one look everywhere. Pages compose these with plain Tailwind. ---- */
+
+/* The page body: one readable column, the same width under every large title. */
+@utility page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 48rem;
+  padding-inline: 1rem;
+  @media (width >= 48rem) {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* Translucent chrome (tab bar, nav bars, the composer, dialogs): content scrolls under it. Solid when the visitor
+   asks for less transparency. */
+@utility material {
+  background-color: var(--material);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A white card on the grey ground. Fields inside it switch to the grey fill. */
+@utility card {
+  border-radius: 24px;
+  background-color: var(--surface-raised);
+  --field-bg: var(--surface-sunken);
+}
+
+/* An inset grouped list: one card, rows split by hairlines inset 16px from the leading edge (iOS Settings). */
+@utility grouped {
+  border-radius: 24px;
+  background-color: var(--surface-raised);
+  overflow: hidden;
+  --field-bg: transparent;
+  & > * + * {
+    background-image: linear-gradient(var(--line), var(--line));
+    background-size: calc(100% - 1rem) 1px;
+    background-position: right top;
+    background-repeat: no-repeat;
+  }
+  @media (min-resolution: 2dppx) {
+    & > * + * {
+      background-size: calc(100% - 1rem) 0.5px;
+    }
+  }
+}
+
+/* A list row: 44px touch target, 16px sides. Rows that open something add `pressable`. */
+@utility row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6875rem 1rem;
+  text-align: left;
+}
+
+/* Rows and cards that open something grey on press, like a table cell. */
+@utility pressable {
+  transition: background-color 160ms ease;
+  &:active {
+    background-color: var(--surface-sunken);
+  }
+}
+
+/* Above and below a grouped list: the small grey caption iOS uses. */
+@utility section-label {
+  padding-inline: 1rem;
+  margin-bottom: 0.4375rem;
+  font-size: 0.8125rem;
+  line-height: 1.38;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+@utility section-note {
+  padding-inline: 1rem;
+  margin-top: 0.4375rem;
+  font-size: 0.8125rem;
+  line-height: 1.38;
+  color: var(--ink-faint);
+}
+
+/* Buttons: capsules that shrink a little on press. Pair `btn` with one style (btn-filled, btn-tinted, btn-gray,
+   btn-plain, btn-danger) and optionally one size (btn-sm, btn-lg). */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  border-radius: 9999px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.013em;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 160ms var(--ease-out),
+    background-color 160ms ease;
+  &:active {
+    transform: scale(0.97);
+  }
+  &:disabled {
+    opacity: 0.4;
+    transform: none;
+  }
+}
+@utility btn-filled {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+}
+@utility btn-tinted {
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+@utility btn-gray {
+  background-color: var(--surface-sunken);
+  color: var(--accent);
+}
+@utility btn-plain {
+  padding-inline: 0.5rem;
+  color: var(--accent);
+  &:active {
+    opacity: 0.55;
+  }
+}
+@utility btn-danger {
+  background-color: var(--sys-red);
+  color: #ffffff;
+}
+@utility btn-sm {
+  min-height: 2.125rem;
+  padding-inline: 0.875rem;
+  font-size: 0.9375rem;
+}
+@utility btn-lg {
+  width: 100%;
+  min-height: 3.25rem;
+}
+
+/* A round icon-only button in a nav bar or a card corner. */
+@utility icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--surface-sunken);
+  color: var(--accent);
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+  &:active {
+    transform: scale(0.92);
+  }
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+/* Segmented control: a grey capsule track; the chosen segment is a raised pill. Add segment-on to the chosen one. */
+@utility segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: var(--surface-sunken);
+}
+@utility segment {
+  display: inline-flex;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding-inline: 0.875rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink);
+  transition:
+    background-color 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out);
+}
+@utility segment-on {
+  background-color: var(--segment-on);
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.12),
+    0 0 0 0.5px rgb(0 0 0 / 0.04);
+  font-weight: 600;
+}
+
+/* Text fields: borderless on a fill (white on the grey ground, grey inside a card). 17px, so iOS never zooms. */
+@utility field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  border-radius: 14px;
+  background-color: var(--field-bg, var(--surface-raised));
+  color: var(--ink);
+  font-size: 1.0625rem;
+  letter-spacing: -0.013em;
+  outline: none;
+  &::placeholder {
+    color: var(--ink-faint);
+  }
+}
+
+/* The iOS search field: a grey capsule with a magnifier. Put the icon and a borderless input inside. */
+@utility search-field {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--surface-sunken);
+  color: var(--ink-faint);
+}
+
+/* A Settings-style icon: a white glyph on a small rounded square of a system colour (add a bg-sys-* class). */
+@utility icon-tile {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.5rem;
+  flex-shrink: 0;
+  color: #ffffff;
 }
