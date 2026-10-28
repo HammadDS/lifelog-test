@@ -1,6 +1,6 @@
 """Push notifications: each question Lifelog asks (notify.py) arrives on the phone or computer, so it brings people back
 to the app instead of waiting for them to open it. Web Push with VAPID keys: the browser gives us its address at its
-push service (Google, Mozilla, Apple or Microsoft), and every few minutes the triggers run and new questions go there.
+push service (Google, Mozilla, Apple or Microsoft), and every few hours the triggers run and new questions go there.
 """
 
 import base64
@@ -25,7 +25,7 @@ from app.db import AuthSession, Lock, Notification, PushSubscription, Session, U
 log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/push", tags=["push"])
 
-EVERY = 300  # seconds between runs (main.lifespan)
+EVERY = int(config.PUSH_EVERY_HOURS * 3600)  # seconds between runs (main.lifespan); opening the app runs them at once
 FRESH = timedelta(hours=12)  # questions older than this stay in the app and are never pushed
 TTL = 12 * 3600  # seconds a push service keeps a question for a phone that is off
 # The backend sends to these addresses, so only the browsers' own push services are accepted, never anywhere else.

@@ -66,8 +66,8 @@ def add_follow_up(s, user: User, question: str, reason: str) -> None:
 
 
 def run_triggers(s, user: User) -> None:
-    """Idempotent, so it runs whenever notifications are read, and every few minutes for people with push notifications
-    on (push.deliver), so their questions come without opening the app."""
+    """Idempotent, so it runs whenever the app opens (the unread badge reads notifications), and every few hours for
+    people with push notifications on (push.deliver), so their questions come without opening the app."""
     for n in s.scalars(select(Notification).where(
             Notification.user_id == user.id, Notification.kind == "decay_check", Notification.status == "pending",
             Notification.deliver_at < now() - EXPIRE_AFTER)).all():

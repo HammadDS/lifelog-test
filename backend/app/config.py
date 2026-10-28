@@ -34,6 +34,7 @@ EMAIL_FROM = os.environ.get("EMAIL_FROM", "Lifelog <hello@lifelog.app>")
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:hello@lifelog.app")  # who push services contact about problems
+PUSH_EVERY_HOURS = float(os.environ.get("PUSH_EVERY_HOURS", "6"))  # how often questions are made and pushed
 
 CLAUDE_CMD = os.environ.get("CLAUDE_CMD")  # local dev only, see llm.py
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # voice notes, see voice.py; "base" is faster, less accurate
