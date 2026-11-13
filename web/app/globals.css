@@ -33,7 +33,7 @@
   /* label, secondaryLabel, tertiaryLabel: a touch darker than Apple's so small text keeps 4.5:1 */
   --ink: #000000;
   --ink-soft: rgb(60 60 67 / 0.85);
-  --ink-faint: rgb(60 60 67 / 0.7);
+  --ink-faint: rgb(60 60 67 / 0.74); /* 4.7:1 on the grey background (0.7 was 4.2) */
   /* separator */
   --line: rgb(60 60 67 / 0.22);
   --accent: #c2410c;
@@ -288,7 +288,7 @@
   --text-footnote--letter-spacing: -0.004em;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.33;
-  --text-caption-2: 0.6875rem;
+  --text-caption-2: 0.75rem; /* 12px, not Apple's 11: the smallest that stays readable */
   --text-caption-2--line-height: 1.2;
   --text-caption-2--letter-spacing: 0.006em;
 }
@@ -501,8 +501,19 @@ button,
   min-height: 3.25rem;
 }
 
-/* A round icon-only button in a nav bar or a card corner. */
+/* A tap area of at least 44px (Apple's minimum) around a smaller control, without changing how it looks. The control
+   must be positioned (relative or absolute). Side by side, two need a gap of 44px less their size, or they overlap. */
+@utility hit {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - 2.75rem) / 2);
+  }
+}
+
+/* A round icon-only button in a nav bar or a card corner. Keep a gap-2 between two of them (see hit). */
 @utility icon-btn {
+  @apply relative hit;
   display: grid;
   place-items: center;
   width: 2.25rem;

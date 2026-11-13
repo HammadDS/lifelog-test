@@ -61,7 +61,7 @@ export function PasswordField({
           type="button"
           onClick={() => setShown((s) => !s)}
           aria-label={shown ? "Hide password" : "Show password"}
-          className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-ink-faint transition active:scale-90 active:text-ink"
+          className="hit absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-ink-faint transition active:scale-90 active:text-ink"
         >
           {shown ? <EyeSlash size={18} /> : <Eye size={18} />}
         </button>

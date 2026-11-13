@@ -136,7 +136,7 @@ function Activities({ day, initial, suggestions }: { day: string; initial: strin
               enterKeyHint="done"
               className="w-32 bg-transparent py-1.5 pl-3 text-callout outline-none placeholder:text-ink-faint focus-visible:outline-none"
             />
-            <button type="submit" aria-label="Add" className="grid size-8 place-items-center rounded-full text-accent transition-opacity active:opacity-55">
+            <button type="submit" aria-label="Add" className="hit relative grid size-8 place-items-center rounded-full text-accent transition-opacity active:opacity-55">
               <Plus size={16} weight="bold" />
             </button>
           </form>

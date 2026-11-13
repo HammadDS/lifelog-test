@@ -259,14 +259,14 @@ export const Composer = forwardRef<
             }}
             placeholder={placeholder}
             enterKeyHint="send"
-            className="max-h-42 min-w-0 flex-1 resize-none bg-transparent py-2 pl-3.5 pr-1 text-body text-ink outline-none! placeholder:text-ink-faint"
+            className="max-h-42 min-w-0 flex-1 resize-none bg-transparent py-2 pl-3.5 pr-2 text-body text-ink outline-none! placeholder:text-ink-faint"
           />
           <button
             type="button"
             onClick={voice === "recording" ? () => recorder.current?.stop() : () => void record()}
             disabled={voice === "writing"}
             aria-label={voice === "recording" ? "Stop recording" : "Record a voice note"}
-            className={`my-[3px] grid size-8 shrink-0 place-items-center rounded-full transition-opacity active:opacity-55 disabled:opacity-40 ${
+            className={`hit relative my-[3px] grid size-8 shrink-0 place-items-center rounded-full transition-opacity active:opacity-55 disabled:opacity-40 ${
               voice === "recording" ? "bg-sys-red text-white" : "text-accent"
             }`}
           >
@@ -276,7 +276,7 @@ export const Composer = forwardRef<
             type="submit"
             aria-label="Send"
             disabled={!draft.trim() || disabled}
-            className="m-[3px] grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform active:scale-90 disabled:bg-fill-strong disabled:text-ink-faint disabled:active:scale-100"
+            className="hit relative my-[3px] ml-3 mr-[3px] grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform active:scale-90 disabled:bg-fill-strong disabled:text-ink-faint disabled:active:scale-100"
           >
             <ArrowUp size={18} weight="bold" />
           </button>
