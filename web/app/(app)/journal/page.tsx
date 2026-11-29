@@ -1,4 +1,4 @@
-import { Fire, Lightbulb, MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import { Lightbulb, MagnifyingGlass } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -8,6 +8,7 @@ import MoodPicker from "@/components/mood-picker";
 import OnThisDay from "@/components/on-this-day";
 import PageHeader from "@/components/page-header";
 import { MemorySkeleton } from "@/components/skeletons";
+import Streak from "@/components/streak";
 import { read, type Day, type DaySummary, type Insights, type Me, type Memory } from "@/lib/backend";
 import { longDay, monthEnd, todayIn } from "@/lib/format";
 import { promptFor } from "@/lib/prompts";
@@ -55,13 +56,7 @@ async function Journal({ searchParams }: { searchParams: Promise<Record<string, 
         <section className="card p-5">
           <div className="flex items-center justify-between gap-3">
             <p className="text-footnote font-semibold uppercase tracking-[0.02em] text-ink-faint">{longDay(today)}</p>
-            {streak.current > 0 && (
-              <p className="inline-flex items-center gap-1 text-footnote text-ink-soft tabular-nums">
-                <Fire size={16} weight="fill" className="text-sys-orange" aria-hidden />
-                {streak.current}-day streak
-                {streak.longest > streak.current && <span className="text-ink-faint">, best {streak.longest}</span>}
-              </p>
-            )}
+            <Streak current={streak.current} longest={streak.longest} />
           </div>
           <h2 className="mt-1 text-title-2">How&apos;s today going?</h2>
           <div className="mt-5">
