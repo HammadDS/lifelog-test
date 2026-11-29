@@ -24,6 +24,8 @@ export JWT_SECRET ?= dev-only-lifelog-signing-key-not-for-production-0001
 # Dev-only push notification keys (backend/app/push.py); production makes its own with: python -m app.push keys
 export VAPID_PUBLIC_KEY ?= BHagGgzeukYq1HXxBwXU03J9-uz5unrCNp3uQ_eCCP1hcbPVmSEQqYuHXjmwpo7jmaNyeCTCLcPIQ2JsDxGoavQ
 export VAPID_PRIVATE_KEY ?= 5MDi5Y5WFlfpoMScfCTEv183wmMjD5UJhGjeTvWkJu0
+# This machine's Tailscale name, so `tailscale serve 3000` can open the dev web app on a phone (web/next.config.ts).
+export DEV_ORIGIN ?= $(shell tailscale status --json 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['Self']['DNSName'].rstrip('.'))" 2>/dev/null)
 RUN = .run
 SEED = cd backend && uv run python -m demo.seed && uv run python -m app.recall backfill
 

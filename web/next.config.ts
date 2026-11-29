@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
   // Photos go through a Server Action; the browser shrinks them first, this leaves room for big ones.
   experimental: { serverActions: { bodySizeLimit: "9mb" } },
   poweredByHeader: false,
+  // Dev only: your phone on Tailscale may load the dev server. Next blocks other hosts' dev requests (live reload).
+  allowedDevOrigins: process.env.DEV_ORIGIN ? [process.env.DEV_ORIGIN] : [],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
