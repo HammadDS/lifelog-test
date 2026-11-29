@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: buddy
       POSTGRES_DB: buddy
     ports:
-      - "5434:5432" # 5432 is taken on this machine
+      - "127.0.0.1:5434:5432" # 5432 is taken on this machine; loopback only, so nothing else on the network reaches it
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

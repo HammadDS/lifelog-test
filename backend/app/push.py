@@ -10,6 +10,7 @@ import sys
 from datetime import timedelta
 from urllib.parse import urlparse
 
+import requests
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,6 +31,9 @@ FRESH = timedelta(hours=12)  # questions older than this stay in the app and are
 TTL = 12 * 3600  # seconds a push service keeps a question for a phone that is off
 # The backend sends to these addresses, so only the browsers' own push services are accepted, never anywhere else.
 SERVICES = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
+MAX_DEVICES = 5  # per user: a new one replaces the least recently saved, so a chat reply goes out a few times at most
+_http = requests.Session()
+_http.max_redirects = 0  # a push service never redirects; following one would send the backend anywhere
 
 
 class Keys(BaseModel):
@@ -48,6 +52,18 @@ class EndpointIn(BaseModel):
     endpoint: str = Field(max_length=2000)
 
 
+def _push_service(endpoint: str) -> bool:
+    """Only https on one of SERVICES, and only the host before the path: no port (push services use 443) and no user@
+    part. A backslash is refused too: urllib3, which sends the request, ends the host there and urlparse doesn't."""
+    try:
+        url = urlparse(endpoint)
+        host = url.hostname or ""
+    except ValueError:  # a broken [IPv6] host: a 422 like any other bad address, not a 500
+        return False
+    return (url.scheme == "https" and "\\" not in endpoint and url.netloc == host
+            and any(host == s or host.endswith("." + s) for s in SERVICES))
+
+
 def _live(user_id: int):
     return select(PushSubscription).join(AuthSession, PushSubscription.session_id == AuthSession.id).where(
         AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None), AuthSession.expires_at > now())
@@ -62,14 +78,17 @@ def key():
 @router.post("/subscriptions", status_code=204, dependencies=[Depends(current_user)])
 def subscribe(body: SubscriptionIn, auth: Auth = Depends(signed_in)):
     """Notifications on for this device. A browser keeps one address: signing in again moves it to the new session."""
-    url = urlparse(body.endpoint)
-    host = url.hostname or ""
-    if url.scheme != "https" or not any(host == s or host.endswith("." + s) for s in SERVICES):
+    if not _push_service(body.endpoint):
         raise HTTPException(422, "Not a push service")
     with Session.begin() as s:
-        values = {"session_id": auth.session_id, "p256dh": body.keys.p256dh, "auth": body.keys.auth}
+        values = {"session_id": auth.session_id, "p256dh": body.keys.p256dh, "auth": body.keys.auth,
+                  "created_at": now()}  # saved again on every app open, so the least recent is the one gone stale
         s.execute(insert(PushSubscription).values(endpoint=body.endpoint, **values)
                   .on_conflict_do_update(index_elements=["endpoint"], set_=values))
+        mine = select(AuthSession.id).where(AuthSession.user_id == auth.user_id)
+        s.execute(delete(PushSubscription).where(PushSubscription.id.in_(
+            select(PushSubscription.id).where(PushSubscription.session_id.in_(mine))
+            .order_by(PushSubscription.created_at.desc()).offset(MAX_DEVICES))))
 
 
 @router.delete("/subscriptions", status_code=204)
@@ -151,12 +170,15 @@ def _to_devices(s, user_id: int, messages: list[dict]) -> None:
 
 
 def _send(sub: PushSubscription, data: str) -> bool:
-    """False once the browser has gone (unsubscribed, or notifications blocked): its subscription should be deleted."""
+    """False once the browser has gone (unsubscribed, or notifications blocked): its subscription should be deleted.
+    Also False for an address saved before subscribe checked it as it does now."""
+    if not _push_service(sub.endpoint):
+        return False
     try:
         # A fresh claims dict each time: webpush writes the push service's address into it.
         webpush({"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}}, data,
                 vapid_private_key=config.VAPID_PRIVATE_KEY, vapid_claims={"sub": config.VAPID_SUBJECT},
-                ttl=TTL, timeout=10)
+                ttl=TTL, timeout=10, requests_session=_http)
     except WebPushException as e:
         status = e.response.status_code if e.response is not None else None
         if status in (404, 410):

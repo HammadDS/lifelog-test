@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { publicPost, type Claim } from "@/lib/backend";
 import { ResetForm } from "../forms";
 
 export const metadata: Metadata = { title: "Choose a new password" };
@@ -18,5 +19,9 @@ export default function Page({ searchParams }: PageProps<"/reset">) {
 
 async function WithToken({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { token } = await searchParams;
-  return <ResetForm token={typeof token === "string" ? token.slice(0, 200) : ""} />;
+  const code = typeof token === "string" ? token.slice(0, 200) : "";
+  // Looks without using up the link; a bad one just shows the plain form, which then reports it.
+  const res = code ? await publicPost("/auth/reset/check", { token: code }).catch(() => null) : null;
+  const claim = res?.ok ? ((await res.json()) as Claim) : null;
+  return <ResetForm token={code} claim={claim} />;
 }

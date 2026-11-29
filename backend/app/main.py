@@ -32,7 +32,7 @@ from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 from app import auth, config, llm, mail, notify, push, recall, voice
 from app.auth import any_user, confirm_password, current_user
 from app.db import (AuthSession, Conversation, EmailToken, Engagement, Entry, Fact, Interest, Lock, Mention,
-                    Notification, OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, now)
+                    OutboxEmail, Photo, Recollection, Reflection, Session, User, engine, erase_content, now)
 from app.security import digest, limiter
 
 log = logging.getLogger("uvicorn.error")  # shows up in the server log next to uvicorn's own lines
@@ -57,6 +57,7 @@ PIN_ROUNDS = 3  # rounds of MAX_TRIES misses, then only the account password hel
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTOS_PER_DAY = 6
 PHOTO_SPACE = 1024**3  # per account, counted after re-encoding (about 3,000 photos)
+PILLOW = threading.BoundedSemaphore(2)  # photos decoding at once; one at the pixel cap takes about 0.7 GB
 MAX_VOICE_BYTES = 5 * 1024 * 1024
 WHISPER = threading.BoundedSemaphore(2)  # voice notes transcribing at once; each keeps several CPU cores busy
 THREADS = 100  # worker threads for sync endpoints (AnyIO's default is 40)
@@ -196,22 +197,11 @@ def delete_user(body: auth.PasswordIn, user_id: int = Depends(current_user)):
 def erase_user(user_id: int) -> None:
     with Session.begin() as s:
         email = s.scalar(select(User.email).where(User.id == user_id))
-        interest_ids = select(Interest.id).where(Interest.user_id == user_id)
-        convo_ids = select(Conversation.id).where(Conversation.user_id == user_id)
-        s.execute(delete(Notification).where(Notification.user_id == user_id))
-        s.execute(delete(Fact).where(Fact.interest_id.in_(interest_ids)))
-        s.execute(delete(Interest).where(Interest.user_id == user_id))
-        s.execute(delete(Engagement).where(Engagement.conversation_id.in_(convo_ids)))
-        s.execute(delete(Recollection).where(Recollection.user_id == user_id))
-        s.execute(delete(Entry).where(Entry.user_id == user_id))
-        s.execute(delete(Reflection).where(Reflection.user_id == user_id))
-        s.execute(delete(Photo).where(Photo.user_id == user_id))
-        s.execute(delete(Lock).where(Lock.user_id == user_id))
+        erase_content(s, user_id)
         s.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
         s.execute(delete(EmailToken).where(EmailToken.user_id == user_id))
         if email:
             s.execute(delete(OutboxEmail).where(OutboxEmail.to == email))
-        s.execute(delete(Conversation).where(Conversation.user_id == user_id))
         s.execute(delete(User).where(User.id == user_id))
 
 
@@ -718,25 +708,32 @@ def disable_pin(body: UnlockIn, user_id: int = Depends(current_user)):
 
 
 @app.post("/unlock")
-def unlock(body: UnlockIn, user_id: int = Depends(any_user)):
+def unlock(body: UnlockIn, who: auth.Auth = Depends(auth.signed_in)):
     with Session.begin() as s:
-        lock = s.get(Lock, user_id, with_for_update=True)
+        lock = s.get(Lock, who.user_id, with_for_update=True)
         if lock is None:
             return {"unlock": None}  # nothing to unlock
-        outcome = _try_pin(lock, body.pin)
+        # Each device has its own 15 tries: the owner unlocking elsewhere resets the pauses, never this count.
+        device = s.get(AuthSession, who.session_id, with_for_update=True)
+        outcome = "password" if device.pin_failures >= MAX_TRIES * PIN_ROUNDS else _try_pin(lock, body.pin)
         if outcome == "ok":
+            device.pin_failures = 0
             return {"unlock": _start_unlock(lock)}
+        if outcome == "wrong":
+            device.pin_failures += 1
     _refuse_pin(outcome)
 
 
 @app.post("/me/pin/reset", status_code=204)
 def reset_pin(body: auth.PasswordIn, user_id: int = Depends(any_user)):
-    """Forgot the passcode: the account password removes it."""
+    """Forgot the passcode: the account password removes it, and every device gets its tries back."""
     confirm_password(user_id, body.password)
     with Session.begin() as s:
-        lock = s.get(Lock, user_id)
+        lock = s.get(Lock, user_id, with_for_update=True)  # before the sessions, in the same order as unlock
         if lock is not None:
             s.delete(lock)
+        for device in s.scalars(select(AuthSession).where(AuthSession.user_id == user_id)):
+            device.pin_failures = 0
 
 
 @app.post("/lock", status_code=204)
@@ -829,7 +826,12 @@ async def add_photo(day: date, request: Request, user_id: int = Depends(current_
     """Raw image bytes in the body. Re-encoded as WebP, at most 2000px, without EXIF (so no GPS location)."""
     limiter.check(f"photo:{user_id}", 60, 3600)
     data = await request.body()  # at most MAX_PHOTO_BYTES, see below
-    return await run_in_threadpool(_save_photo, user_id, day, data)
+    if not PILLOW.acquire(blocking=False):
+        raise HTTPException(503, "Lifelog is busy, try again in a moment", headers={"Retry-After": "5"})
+    try:
+        return await run_in_threadpool(_save_photo, user_id, day, data)
+    finally:
+        PILLOW.release()
 
 
 def _allow_body(path: str, max_bytes: int) -> None:
@@ -949,8 +951,10 @@ def _save_photo(user_id: int, day: date, data: bytes) -> dict:
             # Pillow itself only refuses twice MAX_IMAGE_PIXELS; the size is in the header, so check before decoding.
             if original.width * original.height > Image.MAX_IMAGE_PIXELS:
                 raise ValueError("too many pixels")
-            # Turn it upright first; re-encoding then drops all metadata, GPS location included.
-            img = ImageOps.exif_transpose(original).convert("RGB")
+            # Turn it upright first, in place so there is no second full-size copy; re-encoding then drops all
+            # metadata, GPS location included.
+            ImageOps.exif_transpose(original, in_place=True)
+            img = original if original.mode == "RGB" else original.convert("RGB")
         img.thumbnail((2000, 2000))
         out = io.BytesIO()
         img.save(out, "WEBP", quality=82)

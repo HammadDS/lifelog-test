@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 import { BACKEND, REFRESH, clearSession, forwardHeaders, storeTokens, type Tokens } from "@/lib/session";
 
 // Where pages go when the backend refuses an access token that still looks fresh (a revoked session, a rotated
 // signing key). One refresh attempt, then back to the page; if that fails, a clean sign-out. Never a loop.
-const safeNext = (v: string | null) => (v && /^\/(?!\/)[\w\-/?=&.%]*$/.test(v) ? v : "/home");
 
 export async function GET(request: Request) {
   const next = safeNext(new URL(request.url).searchParams.get("next"));

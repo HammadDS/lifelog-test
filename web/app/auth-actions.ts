@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { endSession, publicPost, startSession, write } from "@/lib/backend";
+import { safeNext } from "@/lib/safe-next";
 import type { Tokens } from "@/lib/session";
 
 // Form actions for the auth pages (used with useActionState). Inputs are checked here and again in the backend.
@@ -12,8 +13,6 @@ export type FormState = { error?: string; done?: string; values?: Record<string,
 
 const OFFLINE = "Lifelog can't be reached right now. Try again in a moment.";
 const str = (form: FormData, key: string) => String(form.get(key) ?? "");
-// Only same-site paths, so a crafted ?next= can't bounce people to another site after signing in.
-const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/?=&.%]*$/.test(v) ? v : "/home");
 
 async function detail(res: Response, fallback: string): Promise<string> {
   try {
@@ -74,7 +73,8 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
   if (!token) return { error: "This link is missing its code. Ask for a new one." };
   if (password.length < 10) return { error: "Use at least 10 characters." };
   if (password !== str(form, "confirm")) return { error: "The two passwords don't match." };
-  const res = await post("/auth/reset", { token, password });
+  const fresh = str(form, "fresh_start"); // only asked of a never-confirmed account; the backend's 409 says so if missing
+  const res = await post("/auth/reset", { token, password, fresh_start: fresh ? fresh === "true" : null });
   if (!res) return { error: OFFLINE };
   if (!res.ok) return { error: await detail(res, "That didn't work. Ask for a new link.") };
   await startSession((await res.json()) as Tokens);

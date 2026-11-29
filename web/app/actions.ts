@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { endSession, setUnlock, write, type ChatSummary, type Day, type Photo, type Prompts, type Reflection } from "@/lib/backend";
 import { isPalette } from "@/lib/palettes";
+import { safeNext } from "@/lib/safe-next";
 
 // Anyone can POST to a Server Action, so every input is checked here as well as in the backend.
 
@@ -259,8 +260,6 @@ export async function writeReflection(first: unknown, last: unknown): Promise<Re
 // --- passcode lock ---
 
 const isPin = (v: unknown): v is string => typeof v === "string" && /^\d{4,8}$/.test(v);
-// Only same-site paths, so the lock screen can't be used to bounce people elsewhere.
-const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?!\/)[\w\-/]*$/.test(v) ? v : "/home");
 
 /** Too many wrong passcodes: the backend says whether to wait or to use the account password now. */
 async function tooManyTries(res: Response): Promise<string> {

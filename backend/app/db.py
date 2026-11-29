@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (JSON, Date, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint,
-                        create_engine, text)
+                        create_engine, delete, select, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 from app.config import DATABASE_URL
@@ -44,7 +44,8 @@ class User(Base):
 
 
 class AuthSession(Base):
-    """One signed-in device. The refresh token rotates on every use; the previous one is kept to spot reuse."""
+    """One signed-in device. The refresh token rotates on every use; every earlier one is kept (RetiredToken) to spot
+    reuse, and previous_hash says which one a second tab racing the rotation may still bring."""
 
     __tablename__ = "sessions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)  # uuid4, the JWT "sid"
@@ -58,6 +59,16 @@ class AuthSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_agent: Mapped[str] = mapped_column(String(200), default="")
     ip: Mapped[str] = mapped_column(String(45), default="")
+    # Wrong passcodes on this device since its last right one: an unlock elsewhere never clears them (main.unlock).
+    pin_failures: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
+class RetiredToken(Base):
+    """A refresh token a session has rotated past. One coming back means a copy is in someone else's hands."""
+
+    __tablename__ = "retired_tokens"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
 
 
 class EmailToken(Base):
@@ -255,3 +266,20 @@ class PushSubscription(Base):
     p256dh: Mapped[str] = mapped_column(String(200))  # the browser's keys: what is sent is encrypted to them
     auth: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+def erase_content(s, user_id: int) -> None:
+    """Everything they wrote and Lifelog learned about them, and the passcode. The account and its sign-ins stay: used
+    by account deletion (main.erase_user) and by a fresh start on reset (auth.reset)."""
+    interest_ids = select(Interest.id).where(Interest.user_id == user_id)
+    convo_ids = select(Conversation.id).where(Conversation.user_id == user_id)
+    s.execute(delete(Notification).where(Notification.user_id == user_id))
+    s.execute(delete(Fact).where(Fact.interest_id.in_(interest_ids)))
+    s.execute(delete(Interest).where(Interest.user_id == user_id))  # mentions go with them (ON DELETE CASCADE)
+    s.execute(delete(Engagement).where(Engagement.conversation_id.in_(convo_ids)))
+    s.execute(delete(Recollection).where(Recollection.user_id == user_id))
+    s.execute(delete(Entry).where(Entry.user_id == user_id))
+    s.execute(delete(Reflection).where(Reflection.user_id == user_id))
+    s.execute(delete(Photo).where(Photo.user_id == user_id))
+    s.execute(delete(Lock).where(Lock.user_id == user_id))
+    s.execute(delete(Conversation).where(Conversation.user_id == user_id))

@@ -1,8 +1,8 @@
 import functools
 import json
+import os
 import shlex
 import subprocess
-import tempfile
 
 import anthropic
 
@@ -10,6 +10,7 @@ from app import prompts
 from app.config import CLAUDE_CMD
 
 MODEL = "claude-opus-5-5"
+MAX_DAY_CHARS = 20_000  # of one day's chat sent to write its entry; DAILY_LIMIT counts calls, not tokens
 # Local dev only: CLAUDE_CMD (e.g. "npx -y @anthropic-ai/claude-code") routes calls through the Claude Code CLI on
 # your own Claude login instead of an API key. config.py refuses to start production with it set.
 
@@ -84,13 +85,14 @@ def _chat(messages: list[dict]) -> str:
 
 
 def _cli(system: str, prompt: str, schema: dict | None = None) -> dict:
-    # No tools, no user settings/hooks/MCP, neutral cwd: the CLI is only a model call here.
+    # No tools, no user settings/hooks/MCP: the CLI is only a model call here. Run from home, not the shared /tmp,
+    # where another local user could plant the node_modules or .npmrc that npx resolves from the cwd up.
     cmd = [*shlex.split(CLAUDE_CMD), "-p", "--output-format", "json", "--model", MODEL, "--system-prompt", system,
            "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
            "--disable-slash-commands"]
     if schema:
         cmd += ["--json-schema", json.dumps(schema)]
-    out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=180, cwd=tempfile.gettempdir())
+    out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=180, cwd=os.path.expanduser("~"))
     if out.returncode:
         raise subprocess.SubprocessError(out.stderr[-500:] or out.stdout[-500:])
     data = json.loads(out.stdout)
@@ -168,7 +170,7 @@ def extract(topics: dict[str, list[str]], people: dict[str, list[str]], dropped:
 
 
 def write_entry(day: str, notes: str, messages: list[dict]) -> str:
-    prompt = prompts.JOURNAL_ENTRY_WRITER.format(day=day, notes=notes or "No notes.", chat=_chat(messages) or "Nothing.")
+    prompt = prompts.JOURNAL_ENTRY_WRITER.format(day=day, notes=notes or "No notes.", chat=_chat(messages)[:MAX_DAY_CHARS] or "Nothing.")
     return _write(prompts.JOURNAL_ENTRY_WRITER_ROLE, prompt, "medium")
 
 

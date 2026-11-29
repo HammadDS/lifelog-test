@@ -61,9 +61,10 @@ def _smtp(to: str, subject: str, body: str) -> bool:
     return True
 
 
-def verify_email(s, to: str, name: str, token: str) -> None:
+def verify_email(s, to: str, token: str) -> None:
+    """Goes to an address nobody has proved is theirs yet, so nothing the signer-up wrote (their name) goes in it."""
     send(s, to, "Confirm your email for Lifelog",
-         f"Hi {name or 'there'},\n\nConfirm your email so you can always get back into your journal:\n"
+         "Hi there,\n\nConfirm your email so you can always get back into your journal:\n"
          f"{config.APP_URL}/verify?token={token}\n\nThe link works for 2 days. If you didn't sign up, ignore this.\n")
 
 

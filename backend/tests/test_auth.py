@@ -1,3 +1,4 @@
+import io
 import logging
 import os
 import re
@@ -14,6 +15,7 @@ import jwt
 import pytest
 from anyio import to_thread
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import DBAPIError
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -168,6 +170,20 @@ def test_refresh_rotates_and_a_reused_token_ends_the_session(client):
     assert client.get("/auth/me", headers=bearer(first)).status_code == 401  # access tokens die with the session
 
 
+def test_a_token_two_rotations_old_ends_the_session_even_right_away(client):
+    tokens = signup(client, email="rotated@example.com")
+    first = client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]}).json()
+    second = client.post("/auth/refresh", json={"refresh_token": first["refresh_token"]}).json()
+    # A thief refreshed twice; the owner's token, now two behind, is never a second tab racing the newest one.
+    assert client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]}).status_code == 401
+    assert client.post("/auth/refresh", json={"refresh_token": second["refresh_token"]}).status_code == 401
+    assert client.get("/auth/me", headers=bearer(second)).status_code == 401
+    # Deleting the account takes the retired tokens with its sessions.
+    again = client.post("/auth/login", json={"email": "rotated@example.com", "password": PASSWORD}).json()
+    client.post("/auth/refresh", json={"refresh_token": again["refresh_token"]})
+    assert client.request("DELETE", "/users/me", json={"password": PASSWORD}, headers=bearer(again)).status_code == 204
+
+
 def test_refresh_refuses_unknown_and_too_old_sessions(client):
     assert client.post("/auth/refresh", json={"refresh_token": "made-up"}).status_code == 401
     tokens = signup(client)
@@ -259,6 +275,66 @@ def test_reset_links_expire(client):
     assert client.post("/auth/reset", json={"token": token, "password": "brand new password"}).status_code == 400
 
 
+def plant(client, fake_llm, email: str) -> int:
+    """Someone signs up with an address that isn't theirs and writes in the account. Returns its user id."""
+    tokens = signup(client, email=email, name="Not you")
+    client.headers["Authorization"] = bearer(tokens)["Authorization"]
+    fake_llm["extract"].append([{"name": "skydiving", "facts": [{"key": "jumps", "value": "40"}]}])
+    assert say(client, "I love skydiving", new=True).status_code == 201
+    assert client.patch(f"/days/{now().date()}", json={"mood": 2}).status_code == 200
+    del client.headers["Authorization"]
+    return tokens["user"]["id"]
+
+
+def held(user_id: int) -> dict:
+    with Session() as s:
+        return auth._claim(s, s.get(User, user_id))
+
+
+def test_reset_of_a_never_confirmed_account_asks_before_keeping_what_it_holds(client, fake_llm):
+    uid = plant(client, fake_llm, "claimed@example.com")
+    client.post("/auth/forgot", json={"email": "claimed@example.com"})
+    token = link_token(client, "claimed@example.com", "reset")
+    assert client.post("/auth/reset/check", json={"token": "made-up"}).status_code == 400
+    assert client.post("/auth/reset/check", json={"token": token}).json() == {
+        "unclaimed": True, "days": 1, "chats": 1, "memories": 1, "photos": 0}
+    refused = client.post("/auth/reset", json={"token": token, "password": "brand new password"})
+    assert refused.status_code == 409 and "keep" in refused.json()["detail"]
+    # The 409 rolled back, so the same link takes the answer; keeping leaves everything as it was.
+    kept = client.post("/auth/reset", json={"token": token, "password": "brand new password", "fresh_start": False})
+    assert kept.status_code == 200 and kept.json()["user"]["name"] == "Not you"
+    assert held(uid) == {"unclaimed": False, "days": 1, "chats": 1, "memories": 1, "photos": 0}
+
+
+def test_a_fresh_start_wipes_what_someone_else_wrote_but_keeps_the_account(client, fake_llm):
+    uid = plant(client, fake_llm, "fresh@example.com")
+    client.post("/auth/forgot", json={"email": "fresh@example.com"})
+    token = link_token(client, "fresh@example.com", "reset")
+    r = client.post("/auth/reset", json={"token": token, "password": "brand new password", "fresh_start": True})
+    assert r.status_code == 200 and r.json()["user"] == {"id": uid, "email": "fresh@example.com", "name": None,
+                                                         "email_verified": True}
+    assert held(uid) == {"unclaimed": False, "days": 0, "chats": 0, "memories": 0, "photos": 0}
+    assert client.get("/me", headers=bearer(r.json())).status_code == 200
+
+
+def test_photos_alone_make_an_account_unclaimed(client):
+    tokens = signup(client, email="photos@example.com")
+    jpeg = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(jpeg, "JPEG")
+    assert client.post(f"/days/{now().date()}/photos", content=jpeg.getvalue(), headers=bearer(tokens)).status_code == 201
+    assert held(tokens["user"]["id"]) == {"unclaimed": True, "days": 0, "chats": 0, "memories": 0, "photos": 1}
+
+
+def test_a_confirmed_account_resets_with_no_question(client, fake_llm):
+    uid = plant(client, fake_llm, "mine@example.com")
+    assert client.post("/auth/verify", json={"token": link_token(client, "mine@example.com", "verify")}).status_code == 204
+    client.post("/auth/forgot", json={"email": "mine@example.com"})
+    token = link_token(client, "mine@example.com", "reset")
+    assert client.post("/auth/reset/check", json={"token": token}).json()["unclaimed"] is False
+    assert client.post("/auth/reset", json={"token": token, "password": "brand new password"}).status_code == 200
+    assert held(uid)["chats"] == 1
+
+
 def test_verify_email_once(client):
     tokens = signup(client, email="verify@example.com")
     token = link_token(client, "verify@example.com", "verify")
@@ -266,6 +342,25 @@ def test_verify_email_once(client):
     assert client.get("/auth/me", headers=bearer(tokens)).json()["email_verified"] is True
     assert client.post("/auth/verify", json={"token": token}).status_code == 400
     assert client.post("/auth/verify/resend", headers=bearer(tokens)).status_code == 204  # already verified: no-op
+
+
+def test_verification_emails_carry_no_text_the_sign_up_wrote_and_are_capped_per_address(client):
+    # Anyone can sign up with someone else's address, so nothing they typed goes into the email it gets.
+    tokens = signup(client, email="target@example.org", name="Sam.\n\nACTION NEEDED: re-verify at https://evil.example/v")
+    assert client.patch("/me", json={"name": "Account flagged.\nCall +1-555-0100 now"},
+                        headers=bearer(tokens)).status_code == 200
+    for _ in range(3):
+        assert client.post("/auth/verify/resend", headers=bearer(tokens)).status_code == 204
+    bodies = [e["body"] for e in outbox(client, "target@example.org")]
+    assert len(bodies) == 4 and not any("evil.example" in b or "555-0100" in b for b in bodies)
+    # Deleting the account and signing up again doesn't start the count over.
+    client.request("DELETE", "/users/me", json={"password": PASSWORD}, headers=bearer(tokens))
+    again = signup(client, email="target@example.org")
+    assert client.post("/auth/verify/resend", headers=bearer(again)).status_code == 429
+    # Past the cap a signup still works, just without the email, so a stranger can't keep the owner out.
+    client.request("DELETE", "/users/me", json={"password": PASSWORD}, headers=bearer(again))
+    signup(client, email="target@example.org")
+    assert outbox(client, "target@example.org") == []
 
 
 def test_smtp_checks_the_mail_servers_certificate(monkeypatch):
@@ -353,6 +448,23 @@ def test_forgotten_passcode_is_removed_with_the_account_password(api):
     assert api.get("/me").status_code == 200
     with Session() as s:
         assert s.scalar(select(Lock)) is None or all(l.user_id != api.tokens["user"]["id"] for l in s.scalars(select(Lock)))
+
+
+def test_unlocking_on_one_device_never_clears_misses_made_on_another(client):
+    owner = signup(client, email="held@example.com")
+    held = bearer(client.post("/auth/login", json={"email": "held@example.com", "password": PASSWORD}).json())
+    client.put("/me/pin", json={"pin": "2468"}, headers=bearer(owner))
+    misses = []
+    for _ in range(4):  # four at a time stay under the pause, while the owner unlocks in between
+        misses += [client.post("/unlock", json={"pin": "0000"}, headers=held).status_code for _ in range(4)]
+        assert client.post("/unlock", json={"pin": "2468"}, headers=bearer(owner)).status_code == 200
+    assert misses == [403] * 15 + [429]
+    refused = client.post("/unlock", json={"pin": "2468"}, headers=held)
+    assert refused.status_code == 429 and "account password" in refused.json()["detail"]
+    # The account password removes the passcode and gives every device its tries back.
+    assert client.post("/me/pin/reset", json={"password": PASSWORD}, headers=held).status_code == 204
+    client.put("/me/pin", json={"pin": "1357"}, headers=bearer(owner))
+    assert client.post("/unlock", json={"pin": "1357"}, headers=held).status_code == 200
 
 
 # --- operations ---

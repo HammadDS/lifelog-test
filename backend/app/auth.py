@@ -13,11 +13,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app import config, mail
-from app.db import AuthSession, EmailToken, Lock, Session, User, now
+from app.db import (AuthSession, Conversation, EmailToken, Entry, Interest, Lock, Photo, Reflection, RetiredToken,
+                    Session, User, erase_content, now)
 from app.security import (access_token, check_password, digest, hash_password, limiter, needs_rehash,
                           new_session_id, new_token, password_problem, read_access_token)
 
@@ -25,6 +26,7 @@ log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 SLOW_DOWN = "Too many attempts. Try again in a few minutes, or reset your password."
+TOO_MANY_EMAILS = "Too many emails to that address today. Try again tomorrow."
 VERIFY_FOR, RESET_FOR = timedelta(days=2), timedelta(minutes=30)
 
 
@@ -100,6 +102,7 @@ class TokenIn(BaseModel):
 class ResetIn(BaseModel):
     token: str = Field(min_length=1, max_length=200)
     password: str = Field(max_length=128)
+    fresh_start: bool | None = None  # asked only when the account is unclaimed (see _claim)
 
 
 class PasswordChangeIn(BaseModel):
@@ -144,6 +147,16 @@ def _use_email_token(s, token: str, purpose: str) -> EmailToken:
     return row
 
 
+def _claim(s, user: User) -> dict:
+    """Anyone can sign up with an address that isn't theirs. So an account never confirmed that holds journal days,
+    chats, memories, photos or look-backs is unclaimed: whoever reads the inbox and resets the password chooses to keep
+    it or start fresh, or Lifelog would show someone else's writing back to them as their own."""
+    days, chats, memories, photos, looks = (s.scalar(select(func.count()).select_from(m).where(m.user_id == user.id))
+                                           for m in (Entry, Conversation, Interest, Photo, Reflection))
+    return {"unclaimed": user.email_verified_at is None and days + chats + memories + photos + looks > 0,
+            "days": days, "chats": chats, "memories": memories, "photos": photos}
+
+
 def revoke_sessions(s, user_id: int, keep: str | None = None) -> None:
     query = update(AuthSession).where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
     if keep:
@@ -177,7 +190,14 @@ def signup(body: SignupIn, request: Request, background: BackgroundTasks):
                         name=(body.name or "").strip() or None, timezone=_valid_timezone(body.timezone))
             s.add(user)
             s.flush()
-            mail.verify_email(s, email, user.name or "", _email_token(s, user.id, "verify", VERIFY_FOR))
+            # Counted per address, so deleting the account and signing up again doesn't start the count over. Past the
+            # cap the account is still made, without the email: refusing it would let a stranger keep the owner out.
+            try:
+                limiter.check(f"verify-email:{email}", 5, 86400, TOO_MANY_EMAILS)
+            except HTTPException:
+                pass  # they can resend it tomorrow
+            else:
+                mail.verify_email(s, email, _email_token(s, user.id, "verify", VERIFY_FOR))
             result = _issue(s, user, ip, ua)
     except IntegrityError:  # two signups for the same email at the same moment
         raise HTTPException(409, "An account with that email already exists. Sign in instead.")
@@ -218,14 +238,17 @@ def refresh(body: RefreshIn, request: Request):
                 outcome = "ended"
             else:
                 fresh = new_token()
+                s.add(RetiredToken(token_hash=row.refresh_hash, session_id=row.id))
                 row.previous_hash, row.refresh_hash, row.rotated_at = row.refresh_hash, digest(fresh), now()
                 row.last_used_at, row.expires_at = now(), now() + config.REFRESH_TTL
                 row.ip, row.user_agent = ip, ua or row.user_agent
                 return {"access_token": access_token(row.user_id, row.id), "refresh_token": fresh,
                         "expires_in": int(config.ACCESS_TTL.total_seconds())}
         else:
-            old = s.scalar(select(AuthSession).where(AuthSession.previous_hash == token_hash).with_for_update())
-            if old and not old.revoked_at and old.rotated_at and now() - old.rotated_at <= config.REFRESH_GRACE:
+            old = s.scalar(select(AuthSession).join(RetiredToken).where(RetiredToken.token_hash == token_hash)
+                           .with_for_update(of=AuthSession))
+            if (old and not old.revoked_at and old.previous_hash == token_hash and old.rotated_at
+                    and now() - old.rotated_at <= config.REFRESH_GRACE):
                 # Two requests refreshed at once; one already rotated. Hand out an access token and keep the newer
                 # refresh token where it is (refresh_token: null tells the client not to replace its cookie).
                 return {"access_token": access_token(old.user_id, old.id), "refresh_token": None,
@@ -291,7 +314,8 @@ def resend_verification(background: BackgroundTasks, auth: Auth = Depends(signed
         user = s.get(User, auth.user_id)
         if user.email_verified_at:
             return
-        mail.verify_email(s, user.email, user.name or "", _email_token(s, user.id, "verify", VERIFY_FOR))
+        limiter.check(f"verify-email:{user.email}", 5, 86400, TOO_MANY_EMAILS)
+        mail.verify_email(s, user.email, _email_token(s, user.id, "verify", VERIFY_FOR))
     background.add_task(mail.deliver)
 
 
@@ -310,6 +334,15 @@ def forgot(body: EmailIn, request: Request, background: BackgroundTasks):
     return {"detail": "If that email has an account, a reset link is on its way."}
 
 
+@router.post("/reset/check")
+def reset_check(body: TokenIn, request: Request):
+    """Before a reset: whether the account is unclaimed and what it holds (see _claim). The link stays unused."""
+    ip, _ = client(request)
+    limiter.check(f"reset:{ip}", 10, 3600)
+    with Session() as s:  # never committed, so looking doesn't use up the link
+        return _claim(s, s.get(User, _use_email_token(s, body.token, "reset").user_id))
+
+
 @router.post("/reset")
 def reset(body: ResetIn, request: Request, background: BackgroundTasks):
     """Sets a new password, signs out every device, and signs this one in."""
@@ -320,6 +353,12 @@ def reset(body: ResetIn, request: Request, background: BackgroundTasks):
         user = s.get(User, row.user_id, with_for_update=True)
         if problem := password_problem(body.password, user.email):
             raise HTTPException(422, problem)
+        if _claim(s, user)["unclaimed"]:
+            if body.fresh_start is None:  # raising rolls back, so the link still works for the answer
+                raise HTTPException(409, "Choose whether to keep what's in this account.")
+            if body.fresh_start:
+                erase_content(s, user.id)
+                user.name = user.gender = None  # set by whoever signed up; timezone and colours are plain settings
         user.password_hash = hash_password(body.password)
         user.email_verified_at = user.email_verified_at or now()  # they just proved they read that inbox
         revoke_sessions(s, user.id)

@@ -2,7 +2,9 @@ import asyncio
 import base64
 import io
 import json
+import os
 import sys
+import threading
 import wave
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -661,6 +663,16 @@ def test_write_needs_something_to_write_from(api):
     assert api.post(f"/days/{today().isoformat()}/write").status_code == 422
 
 
+def test_entry_writer_gets_a_capped_days_chat(monkeypatch):
+    sent = []
+    monkeypatch.setattr(llm, "_write", lambda system, prompt, effort: sent.append(prompt) or "Entry.")
+    day = [{"role": "user", "text": "Morning run."}, *[{"role": "user", "text": "x" * 4000}] * 100,
+           {"role": "user", "text": "Late call with mum."}]
+    llm.write_entry("Monday 30 November 2026", "", day)
+    assert "User: Morning run." in sent[0] and "Late call with mum." not in sent[0]  # 400,000 chars cut, start kept
+    assert len(sent[0]) < 25_000
+
+
 def test_calendar_summary(api):
     d = today()
     say(api, "hi")
@@ -914,6 +926,31 @@ def test_photo_uploads_are_rate_limited(api):
         assert api.post(f"/days/{today().isoformat()}/photos", content=b"not a photo").status_code == 422
     assert api.post(f"/days/{today().isoformat()}/photos", content=jpeg(50, 50)).status_code == 429
 
+
+def test_photo_decoding_is_bounded_process_wide(api, monkeypatch):
+    entered, done = threading.Semaphore(0), threading.Event()
+
+    def save(user_id, day, data):
+        entered.release()
+        done.wait(5)
+        return {"id": 1}
+
+    monkeypatch.setattr(main, "_save_photo", save)
+    url, others = f"/days/{today().isoformat()}/photos", [stranger(api), stranger(api)]
+    statuses = []
+    busy = [threading.Thread(target=lambda h=h: statuses.append(api.post(url, content=b"x", headers=h).status_code))
+            for h in others]
+    for t in busy:
+        t.start()
+    assert entered.acquire(timeout=5) and entered.acquire(timeout=5)
+    full = api.post(url, content=b"x")  # a third account, so no per-account limit is what stops it
+    assert full.status_code == 503 and full.headers["Retry-After"]
+    done.set()
+    for t in busy:
+        t.join()
+    assert statuses == [201, 201]
+    assert api.post(url, content=b"x").status_code == 201  # slots given back
+
 # --- the real SDK call shape, against a fake HTTP server (no API key needed) ---
 
 
@@ -1009,6 +1046,19 @@ def test_cli_path_runs_with_tools_off(monkeypatch, tmp_path):
     assert "User: Long day" in sent["stdin"]
 
     assert llm.extract({}, {}, [], [{"role": "user", "text": "Long day"}]) == {"statements": [], "open_thread": ""}
+
+
+def test_cli_runs_from_the_home_dir_not_shared_tmp(monkeypatch):
+    seen = {}
+
+    def run(cmd, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"is_error": False, "result": "Hey"}), stderr="")
+
+    monkeypatch.setattr(llm, "CLAUDE_CMD", "npx -y @anthropic-ai/claude-code")
+    monkeypatch.setattr(llm.subprocess, "run", run)
+    assert llm._write("system", "Long day", "low") == "Hey"
+    assert seen["cwd"] == os.path.expanduser("~")  # npx in /tmp runs a package or .npmrc another local user planted
 
 
 def test_voice_note_becomes_text(api, monkeypatch):

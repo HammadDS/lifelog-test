@@ -63,6 +63,8 @@ export type Notice = {
   conversation_id: number | null;
 };
 export type Device = { id: string; user_agent: string; ip: string; created_at: string; last_used_at: string; current: boolean };
+// What a reset link would take over: unclaimed is a never-confirmed account holding data, so someone else may have made it.
+export type Claim = { unclaimed: boolean; days: number; chats: number; memories: number; photos: number };
 export type Prompts = { grateful?: string[]; great?: string; kind?: string; good?: string[]; better?: string };
 export type DaySummary = { day: string; mood: number | null; activities: string[]; has_entry: boolean; messages: number; photos: number };
 export type Photo = { id: number; width: number; height: number };

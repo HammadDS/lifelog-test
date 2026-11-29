@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useSyncExternalStore } from "react";
 import { requestReset, resetPassword, signIn, signUp, verifyEmail, type FormState } from "../auth-actions";
 import { Field, FormMessage, PasswordField, Submit } from "@/components/form";
+import type { Claim } from "@/lib/backend";
 
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const noop = () => () => {};
@@ -71,7 +72,9 @@ export function ForgotForm() {
   );
 }
 
-export function ResetForm({ token }: { token: string }) {
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function ResetForm({ token, claim }: { token: string; claim: Claim | null }) {
   const [state, action] = useActionState<FormState, FormData>(resetPassword, null);
   if (!token) {
     return (
@@ -89,6 +92,24 @@ export function ResetForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <PasswordField label="New password" name="password" autoComplete="new-password" required minLength={10} hint="At least 10 characters." />
       <PasswordField label="Type it again" name="confirm" autoComplete="new-password" required minLength={10} />
+      {claim?.unclaimed && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="px-4 pb-1.5 text-footnote text-ink-soft">
+            This email was never confirmed, so someone else may have made this account. It holds{" "}
+            {count(claim.days, "journal day")}, {count(claim.chats, "chat")}, {count(claim.memories, "memory", "memories")} and{" "}
+            {count(claim.photos, "photo")}.
+          </legend>
+          {[
+            ["false", "Keep them: I wrote these"],
+            ["true", "Start fresh: I didn't make this account"],
+          ].map(([value, label]) => (
+            <label key={value} className="field flex cursor-pointer items-center gap-3 has-focus-visible:ring-2 has-focus-visible:ring-accent">
+              <input type="radio" name="fresh_start" value={value} required className="size-4 shrink-0 accent-accent" />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <FormMessage state={state} />
       <Submit pendingText="Saving...">Set new password</Submit>
     </form>
